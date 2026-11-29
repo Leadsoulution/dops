@@ -21,8 +21,22 @@ import { getSessionProfile } from "./auth";
  */
 export type Portee = string | null;
 
+/**
+ * La cloison est-elle en service ?
+ *
+ * Elle est **eteinte** tant que les commandes ne sont pas attribuees.
+ * Aujourd'hui le champ "affectee a" est vide sur les deux mille deux
+ * cent quarante-neuf commandes : allumer la cloison maintenant
+ * donnerait une liste vide a chaque agente, et lui refuserait toute
+ * modification. Le mecanisme reste en place, pret, et s'allume en
+ * passant ce temoin a `true` — une fois les regles d'attribution
+ * posees et le stock existant reparti.
+ */
+const CLOISON_ACTIVE = false;
+
 /** La portee de la personne connectee, ou `null` si elle voit tout. */
 export async function porteeCourante(): Promise<Portee> {
+  if (!CLOISON_ACTIVE) return null;
   const profile = await getSessionProfile().catch(() => null);
   if (!profile) return null;
   return profile.role === "Admin" ? null : profile.name;
