@@ -5,7 +5,19 @@ import SelectDropdown from "./SelectDropdown";
 import type { RegleDate } from "@/lib/assignment/config";
 
 /**
- * Les regles "telle periode revient a telle personne".
+ * Ce qu'annonce le bouton d'une regle.
+ *
+ * Le nom tant qu'il n'y en a qu'un : "2 agentes" ferait chercher
+ * lesquelles pour la moitie des regles.
+ */
+function libelleAgents(noms: string[]): string {
+  if (noms.length === 0) return "Choisir une agente";
+  if (noms.length <= 2) return noms.join(", ");
+  return `${noms.length} agentes`;
+}
+
+/**
+ * Les regles "telle periode revient a telles personnes".
  *
  * Les deux bornes sont incluses, et une seule suffit : "a partir du
  * 1er decembre" est la demande courante, et obliger a fixer une fin
@@ -27,7 +39,7 @@ export default function DateRuleList({
         id: `d${Date.now()}`,
         du: new Date().toISOString().slice(0, 10),
         au: "",
-        agent: agents[0] ?? "",
+        agents: agents[0] ? [agents[0]] : [],
       },
     ]);
   }
@@ -81,13 +93,15 @@ export default function DateRuleList({
                 {rule.au ? "" : "(sans fin)"}
               </span>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                <div className="w-40">
+                <div className="w-48">
                   <SelectDropdown
+                    multi
                     variant="field"
-                    pinnedLabel={rule.agent}
+                    pinnedLabel={libelleAgents(rule.agents)}
+                    allLabel="Aucune agente"
                     options={agents}
-                    value={rule.agent}
-                    onSelect={(agent) => patch(rule.id, { agent })}
+                    multiValue={rule.agents}
+                    onMultiChange={(noms) => patch(rule.id, { agents: noms })}
                   />
                 </div>
                 <button
@@ -101,7 +115,8 @@ export default function DateRuleList({
           ))}
           <p className="pt-1 text-[11px] text-gray-400">
             Les regles sont lues de haut en bas : la premiere periode qui
-            contient la date de la commande l&apos;emporte.
+            contient la date de la commande l&apos;emporte. Plusieurs
+            agentes sur une meme periode se la partagent a parts egales.
           </p>
         </div>
       )}

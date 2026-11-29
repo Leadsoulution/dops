@@ -125,10 +125,9 @@ export async function dispatcherNonAffectees(
    * Partir de zero donnerait tout le rattrapage a la premiere de la
    * liste alors qu'elle a peut-etre deja sa part.
    */
-  const compteurs: Compteurs =
-    config.mode === "Par pourcentage"
-      ? await compterParAgent(agentsDuReglage(config))
-      : {};
+  const compteurs: Compteurs = demandeUnPartage(config)
+    ? await compterParAgent(agentsDuReglage(config))
+    : {};
 
   const parAgent: Record<string, number> = {};
   const lots = new Map<string, string[]>();
@@ -205,13 +204,31 @@ async function compterParAgent(noms: string[]): Promise<Compteurs> {
   return Object.fromEntries(comptes);
 }
 
-/** Les noms que le reglage est susceptible de citer. */
+/**
+ * Les noms que le reglage est susceptible de citer.
+ *
+ * Seuls ceux-la sont comptes : un partage, qu'il soit en pourcentage ou
+ * entre les agentes d'une meme periode, se decide sur ce que chacune a
+ * deja. Les autres n'entrent pas dans le calcul.
+ */
 function agentsDuReglage(config: ConfigAssignation): string[] {
   const noms = new Set<string>();
   for (const [agent, part] of Object.entries(config.poids)) {
     if (part > 0) noms.add(agent);
   }
+  for (const regle of config.reglesDate) {
+    if (regle.agents.length > 1) regle.agents.forEach((a) => noms.add(a));
+  }
   return [...noms];
+}
+
+/** Le reglage a-t-il besoin de savoir qui a deja combien ? */
+function demandeUnPartage(config: ConfigAssignation): boolean {
+  if (config.mode === "Par pourcentage") return true;
+  if (config.mode === "Par date") {
+    return config.reglesDate.some((r) => r.agents.length > 1);
+  }
+  return false;
 }
 
 /*
@@ -265,7 +282,7 @@ export async function attribuerNouvelleCommande(
   const config = await getConfigAssignationCachee();
   if (!config.autoAssign || config.mode === "Manuel") return null;
 
-  if (config.mode === "Par pourcentage" && rafale.compteurs === null) {
+  if (demandeUnPartage(config) && rafale.compteurs === null) {
     rafale.compteurs = await compterParAgent(agentsDuReglage(config));
   }
   const compteurs = rafale.compteurs ?? {};

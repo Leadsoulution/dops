@@ -36,13 +36,21 @@ export type RegleValeur = {
   agent: string;
 };
 
-/** Une regle "les commandes de cette periode reviennent a telle personne". */
+/** Une regle "les commandes de cette periode reviennent a telles personnes". */
 export type RegleDate = {
   id: string;
   /** Bornes incluses, au format AAAA-MM-JJ. Une seule suffit. */
   du: string;
   au: string;
-  agent: string;
+  /**
+   * Qui se partage la periode.
+   *
+   * Plusieurs noms sont permis : un mois entier confie a une seule
+   * personne la noie, alors qu'une equipe de trois l'absorbe. Les
+   * commandes de la periode se repartissent alors a parts egales,
+   * celle qui est le plus en retard prenant la suivante.
+   */
+  agents: string[];
 };
 
 export type ConfigAssignation = {
@@ -174,9 +182,15 @@ export function agentPourCommande(
         return partageEnPourcentage(partsDepuisPoids(config.poids), compteurs);
       case "Par date": {
         for (const regle of config.reglesDate) {
-          if (couvreLeJour(regle, commande.jour)) {
-            return regle.agent?.trim() || null;
-          }
+          if (!couvreLeJour(regle, commande.jour)) continue;
+          const noms = (regle.agents ?? []).map((a) => a.trim()).filter(Boolean);
+          if (noms.length === 0) return null;
+          if (noms.length === 1) return noms[0];
+          // A parts egales entre les personnes de cette periode.
+          return partageEnPourcentage(
+            noms.map((agent) => ({ agent, part: 1 })),
+            compteurs
+          );
         }
         return null;
       }
@@ -232,14 +246,22 @@ function reglesDate(valeur: unknown): RegleDate[] {
   return valeur
     .map((r, i) => {
       const o = (r ?? {}) as Record<string, unknown>;
+      // `agent` au singulier : la forme des premiers reglages
+      // enregistres, avant que plusieurs personnes puissent se
+      // partager une periode. Les relire ne doit pas les perdre.
+      const bruts = Array.isArray(o.agents)
+        ? o.agents
+        : o.agent !== undefined
+          ? [o.agent]
+          : [];
       return {
         id: texte(o.id) || `d${i}`,
         du: texte(o.du).slice(0, 10),
         au: texte(o.au).slice(0, 10),
-        agent: texte(o.agent),
+        agents: [...new Set(bruts.map(texte).filter(Boolean))],
       };
     })
-    .filter((r) => r.agent !== "" && (r.du !== "" || r.au !== ""));
+    .filter((r) => r.agents.length > 0 && (r.du !== "" || r.au !== ""));
 }
 
 /**

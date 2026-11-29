@@ -24,32 +24,32 @@ const config = (p: Partial<ConfigAssignation> = {}): ConfigAssignation => ({
 
 describe("couvreLeJour", () => {
   it("prend tout a partir d'une date", () => {
-    const r = { id: "1", du: "2026-12-01", au: "", agent: "Sanaa" };
+    const r = { id: "1", du: "2026-12-01", au: "", agents: ["Sanaa"] };
     expect(couvreLeJour(r, "2026-12-01")).toBe(true);
     expect(couvreLeJour(r, "2026-12-31")).toBe(true);
     expect(couvreLeJour(r, "2026-11-30")).toBe(false);
   });
 
   it("respecte les deux bornes, incluses", () => {
-    const r = { id: "1", du: "2026-12-01", au: "2026-12-15", agent: "Sanaa" };
+    const r = { id: "1", du: "2026-12-01", au: "2026-12-15", agents: ["Sanaa"] };
     expect(couvreLeJour(r, "2026-12-01")).toBe(true);
     expect(couvreLeJour(r, "2026-12-15")).toBe(true);
     expect(couvreLeJour(r, "2026-12-16")).toBe(false);
   });
 
   it("accepte une borne de fin seule", () => {
-    const r = { id: "1", du: "", au: "2026-12-15", agent: "Ghizlan" };
+    const r = { id: "1", du: "", au: "2026-12-15", agents: ["Ghizlan"] };
     expect(couvreLeJour(r, "2026-01-01")).toBe(true);
     expect(couvreLeJour(r, "2026-12-16")).toBe(false);
   });
 
   it("refuse une regle sans aucune borne", () => {
     // Elle prendrait toutes les commandes et viderait les suivantes.
-    expect(couvreLeJour({ id: "1", du: "", au: "", agent: "Sanaa" }, "2026-12-02")).toBe(false);
+    expect(couvreLeJour({ id: "1", du: "", au: "", agents: ["Sanaa"] }, "2026-12-02")).toBe(false);
   });
 
   it("supporte un horodatage complet", () => {
-    const r = { id: "1", du: "2026-12-01", au: "2026-12-02", agent: "Sanaa" };
+    const r = { id: "1", du: "2026-12-01", au: "2026-12-02", agents: ["Sanaa"] };
     expect(couvreLeJour(r, "2026-12-02T16:39:00Z")).toBe(true);
   });
 });
@@ -58,7 +58,7 @@ describe("agentPourCommande — par date", () => {
   const base = config({
     mode: "Par date",
     reglesDate: [
-      { id: "1", du: "2026-12-01", au: "", agent: "Sanaa" },
+      { id: "1", du: "2026-12-01", au: "", agents: ["Sanaa"] },
     ],
   });
 
@@ -74,12 +74,39 @@ describe("agentPourCommande — par date", () => {
     const deux = config({
       mode: "Par date",
       reglesDate: [
-        { id: "1", du: "2026-12-01", au: "2026-12-10", agent: "Ghizlan" },
-        { id: "2", du: "2026-12-01", au: "", agent: "Sanaa" },
+        { id: "1", du: "2026-12-01", au: "2026-12-10", agents: ["Ghizlan"] },
+        { id: "2", du: "2026-12-01", au: "", agents: ["Sanaa"] },
       ],
     });
     expect(agentPourCommande(commande({ jour: "2026-12-05" }), deux)).toBe("Ghizlan");
     expect(agentPourCommande(commande({ jour: "2026-12-20" }), deux)).toBe("Sanaa");
+  });
+
+  it("partage une periode entre plusieurs agentes", () => {
+    const partagee = config({
+      mode: "Par date",
+      reglesDate: [
+        { id: "1", du: "2026-12-01", au: "", agents: ["Ghizlan", "Sanaa"] },
+      ],
+    });
+    const compteurs: Record<string, number> = {};
+    for (let i = 0; i < 6; i += 1) {
+      const agent = agentPourCommande(commande({ jour: "2026-12-05" }), partagee, compteurs);
+      if (agent) compteurs[agent] = (compteurs[agent] ?? 0) + 1;
+    }
+    expect(compteurs).toEqual({ Ghizlan: 3, Sanaa: 3 });
+  });
+
+  it("rattrape celle qui est le plus en retard", () => {
+    const partagee = config({
+      mode: "Par date",
+      reglesDate: [
+        { id: "1", du: "2026-12-01", au: "", agents: ["Ghizlan", "Sanaa"] },
+      ],
+    });
+    expect(
+      agentPourCommande(commande({ jour: "2026-12-05" }), partagee, { Ghizlan: 4 })
+    ).toBe("Sanaa");
   });
 
   it("confie le reste a l'agent de secours quand il y en a un", () => {
@@ -156,13 +183,31 @@ describe("normaliserConfig", () => {
   it("ecarte une regle de date sans agent ou sans borne", () => {
     const c = normaliserConfig({
       reglesDate: [
-        { id: "1", du: "2026-12-01", au: "", agent: "Sanaa" },
-        { id: "2", du: "2026-12-01", au: "", agent: "" },
-        { id: "3", du: "", au: "", agent: "Ghizlan" },
+        { id: "1", du: "2026-12-01", au: "", agents: ["Sanaa"] },
+        { id: "2", du: "2026-12-01", au: "", agents: [] },
+        { id: "3", du: "", au: "", agents: ["Ghizlan"] },
       ],
     });
     expect(c.reglesDate).toHaveLength(1);
-    expect(c.reglesDate[0].agent).toBe("Sanaa");
+    expect(c.reglesDate[0].agents).toEqual(["Sanaa"]);
+  });
+
+  it("reprend un reglage ecrit au singulier", () => {
+    // Les premiers reglages enregistres portaient `agent`, avant que
+    // plusieurs personnes puissent se partager une periode.
+    const c = normaliserConfig({
+      reglesDate: [{ id: "1", du: "2026-12-01", au: "", agent: "Sanaa" }],
+    });
+    expect(c.reglesDate[0].agents).toEqual(["Sanaa"]);
+  });
+
+  it("ne garde qu'une fois une agente citee deux fois", () => {
+    const c = normaliserConfig({
+      reglesDate: [
+        { id: "1", du: "2026-12-01", au: "", agents: ["Sanaa", "Sanaa", "Ghizlan"] },
+      ],
+    });
+    expect(c.reglesDate[0].agents).toEqual(["Sanaa", "Ghizlan"]);
   });
 
   it("ecarte une regle de valeur incomplete", () => {

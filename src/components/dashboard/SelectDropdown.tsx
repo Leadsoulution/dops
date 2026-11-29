@@ -37,6 +37,14 @@ type MultiSelectProps = BaseProps & {
   multi: true;
   /** Appelee a chaque changement de selection, avec la liste complete. */
   onMultiChange?: (values: string[]) => void;
+  /**
+   * Selection pilotee de l'exterieur.
+   *
+   * Sans elle, la selection ne vit que dans ce composant : un reglage
+   * relu en base s'affichait vide au rechargement, alors qu'il nommait
+   * bien deux ou trois personnes.
+   */
+  multiValue?: string[];
 };
 
 type SelectDropdownProps = SingleSelectProps | MultiSelectProps;
@@ -56,10 +64,12 @@ export default function SelectDropdown(props: SelectDropdownProps) {
     onSelect,
   } = props;
   const onMultiChange = multi ? props.onMultiChange : undefined;
+  const multiValue = multi ? props.multiValue : undefined;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [internalSelected, setInternalSelected] = useState<string | null>(null);
-  const [multiSelected, setMultiSelected] = useState<string[]>([]);
+  const [internalMulti, setInternalMulti] = useState<string[]>([]);
+  const multiSelected = multiValue ?? internalMulti;
   const selected = !multi && value !== undefined ? value : internalSelected;
 
   function selectOption(option: string | null) {
@@ -98,9 +108,14 @@ export default function SelectDropdown(props: SelectDropdownProps) {
   // resumee par un compteur : la barre garde des largeurs stables.
   const triggerLabel =
     multi && variant !== "chip"
-      ? multiSelected.length > 0
-        ? `${multiSelected.length} selectionne${multiSelected.length > 1 ? "s" : ""}`
-        : pinnedLabel
+      ? // Selection pilotee de l'exterieur : l'appelant ecrit lui-meme
+        // ce que le bouton annonce. Il sait nommer ce qu'il a choisi,
+        // la ou "2 selectionnes" obligerait a ouvrir pour savoir qui.
+        multiValue !== undefined
+        ? pinnedLabel
+        : multiSelected.length > 0
+          ? `${multiSelected.length} selectionne${multiSelected.length > 1 ? "s" : ""}`
+          : pinnedLabel
       : multi
         ? pinnedLabel
         : (selected ?? pinnedLabel);
@@ -113,12 +128,12 @@ export default function SelectDropdown(props: SelectDropdownProps) {
     const next = multiSelected.includes(option)
       ? multiSelected.filter((o) => o !== option)
       : [...multiSelected, option];
-    setMultiSelected(next);
+    if (multiValue === undefined) setInternalMulti(next);
     onMultiChange?.(next);
   }
 
   function clearMultiSelection() {
-    setMultiSelected([]);
+    if (multiValue === undefined) setInternalMulti([]);
     onMultiChange?.([]);
   }
 
