@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { getAgentStats } from "@/lib/supabase/agent-stats";
+import { porteeCourante } from "@/lib/supabase/portee";
 
 export async function GET(request: NextRequest) {
   const profile = await getSessionProfile();
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
   const to = request.nextUrl.searchParams.get("to") ?? undefined;
 
   try {
-    return NextResponse.json(await getAgentStats(from, to));
+    return NextResponse.json(await getAgentStats(from, to, await porteeCourante()));
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },

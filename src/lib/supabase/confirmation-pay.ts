@@ -4,6 +4,7 @@ import { resolveAttribution } from "./attribution";
 import { fetchAll } from "./page";
 import { imageOfOrder, productImageIndex } from "@/lib/product-image";
 import { getIntegrationSettings } from "./integrations";
+import type { Portee } from "./portee";
 
 /**
  * Paiement des agents de confirmation.
@@ -126,20 +127,26 @@ type EventRow = {
 
 export async function getPaymentReport(
   from?: string,
-  to?: string
+  to?: string,
+  pourAgent: Portee = null
 ): Promise<PaymentReport> {
   const supabase = getSupabaseServerClient();
 
   const [rate, leadRows, profilesRes, productsRes, events] = await Promise.all([
     getPaymentRate(),
-    fetchAll<LeadRow>(() =>
-      supabase
+    // Meme cloison que partout : une agente verifie ce qui lui est du,
+    // pas ce que l'equipe a gagne.
+    fetchAll<LeadRow>(() => {
+      const requete = supabase
         .from("leads")
         .select(
           "id,reference,client,product_name,product_label,stock_items,ville,amount,tracking_number,delivery_status,delivery_status_code,delivery_date,confirmation_paid_at,confirmation_paid_amount,confirmation_paid_by"
         )
-        .eq("delivery_status_code", DELIVERED)
-    ),
+        .eq("delivery_status_code", DELIVERED);
+      return pourAgent === null
+        ? requete
+        : requete.eq("assigned_to", pourAgent);
+    }),
     supabase.from("profiles").select("id,name,role"),
     supabase
       .from("products")

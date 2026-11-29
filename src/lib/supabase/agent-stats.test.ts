@@ -31,6 +31,7 @@ type Lead = {
   product_name?: string | null;
   utm_source?: string | null;
   carrier?: string | null;
+  assigned_to?: string | null;
 };
 
 type Event = {
@@ -61,7 +62,15 @@ function stubTables(profiles: Profile[], leads: Lead[], events: Event[]) {
     }
 
     if (table === "leads") {
-      return { select: () => sliceable(leads) };
+      // `.eq("assigned_to", ...)` n'arrive que sous cloison : sans
+      // elle, la lecture part directement en tranches.
+      return {
+        select: () => ({
+          ...sliceable(leads),
+          eq: (_col: string, valeur: string) =>
+            sliceable(leads.filter((l) => (l.assigned_to ?? "") === valeur)),
+        }),
+      };
     }
 
     // `lead_events` se lit avec des bornes de date puis par tranches.
@@ -471,6 +480,77 @@ describe("getAgentStats", () => {
     expect(agents[0].history.map((h) => h.to)).toEqual(["Confirme", "Pas de rep 1"]);
     expect(agents[0].history[0].reference).toBe("WC-1");
     expect(agents[0].history[0].phone).toBe("0600000000");
+  });
+});
+
+/**
+ * La cloison, appliquee a la performance.
+ *
+ * Un taux de livraison calcule sur le fichier entier ne dit rien du
+ * travail de celle qui n'en a traite qu'une part — et laisse surtout
+ * voir ce que font les autres.
+ */
+describe("getAgentStats sous cloison", () => {
+  function deuxAgentes() {
+    stubTables(
+      [ALICE, BOB],
+      [
+        {
+          id: "1",
+          reference: "WC-1",
+          phone: "06",
+          status: "Confirme",
+          created_at: at(0),
+          assigned_to: "Alice",
+          tracking_number: "T1",
+          delivery_status_code: "DELIVERED",
+        },
+        {
+          id: "2",
+          reference: "WC-2",
+          phone: "06",
+          status: "Confirme",
+          created_at: at(0),
+          assigned_to: "Bob",
+          tracking_number: "T2",
+          delivery_status_code: "RETURNED",
+        },
+      ],
+      [
+        statusEvent("1", ALICE, "Confirme", 1),
+        statusEvent("2", BOB, "Confirme", 1),
+      ]
+    );
+  }
+
+  it("ne montre a une agente que sa propre fiche", async () => {
+    deuxAgentes();
+    const { agents } = await getAgentStats(undefined, undefined, "Alice");
+    expect(agents.map((a) => a.name)).toEqual(["Alice"]);
+  });
+
+  it("ne compte que ses commandes dans le total d'equipe", async () => {
+    deuxAgentes();
+    const { team } = await getAgentStats(undefined, undefined, "Alice");
+    expect(team.treated).toBe(1);
+    expect(team.confirmed).toBe(1);
+  });
+
+  it("calcule le taux de livraison sur ses seules commandes", async () => {
+    deuxAgentes();
+    // Celle d'Alice est livree, celle de Bob est retournee : sans
+    // cloison le taux tomberait a 50%.
+    const { delivery } = await getAgentStats(undefined, undefined, "Alice");
+    expect(delivery.delivered).toBe(1);
+    expect(delivery.returned).toBe(0);
+    expect(delivery.rate).toBe(100);
+  });
+
+  it("laisse un administrateur tout voir", async () => {
+    deuxAgentes();
+    const { agents, team } = await getAgentStats();
+    expect(agents.map((a) => a.name).sort()).toEqual(["Alice", "Bob"]);
+    expect(team.treated).toBe(2);
   });
 });
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { getSupabaseServerClient } from "./server";
 import { resolveAttribution } from "./attribution";
+import type { Portee } from "./portee";
 import { fetchAll } from "./page";
 import { adPlatformOf } from "@/lib/ad-platform";
 import type {
@@ -245,7 +246,8 @@ type LeadRow = {
 
 export async function getAgentStats(
   from?: string,
-  to?: string
+  to?: string,
+  pourAgent: Portee = null
 ): Promise<TeamStats> {
   const supabase = getSupabaseServerClient();
 
@@ -254,13 +256,19 @@ export async function getAgentStats(
       .from("profiles")
       .select("id,name,email,role,status,avatar_color")
       .order("name"),
-    fetchAll<LeadRow>(() =>
-      supabase
+    // La performance suit la meme cloison que la liste des commandes :
+    // un taux de livraison calcule sur le fichier entier ne dit rien du
+    // travail de celle qui n'en a traite qu'une part.
+    fetchAll<LeadRow>(() => {
+      const requete = supabase
         .from("leads")
         .select(
           "id,reference,phone,status,created_at,tracking_number,delivery_status_code,product_name,utm_source,carrier"
-        )
-    ),
+        );
+      return pourAgent === null
+        ? requete
+        : requete.eq("assigned_to", pourAgent);
+    }),
     supabase.from("products").select("name,image").not("image", "is", null),
   ]);
 
@@ -270,7 +278,7 @@ export async function getAgentStats(
 
   // Lecture complete : au-dela de mille evenements, une lecture simple
   // s'arrete sans le dire et les gestes les plus recents disparaissent.
-  const events = await fetchAll<EventRow>(() => {
+  const tousLesEvenements = await fetchAll<EventRow>(() => {
     let query = supabase
       .from("lead_events")
       .select("lead_id,actor_id,actor_name,field,old_value,new_value,created_at")
@@ -279,6 +287,18 @@ export async function getAgentStats(
     if (to) query = query.lte("created_at", to);
     return query;
   });
+
+  /*
+   * Les gestes poses sur les commandes des autres sortent du calcul.
+   *
+   * Filtrer les commandes ne suffisait pas : un evenement dont la
+   * commande manque a la liste restait compte comme une commande
+   * traitee, et le total gonflait de tout ce qui ne la regardait pas.
+   */
+  const events =
+    pourAgent === null
+      ? tousLesEvenements
+      : tousLesEvenements.filter((e) => leads.has(e.lead_id));
 
   const profiles = (profilesRes.data ?? []) as {
     id: string;
@@ -317,7 +337,19 @@ export async function getAgentStats(
     else byActor.set(credited, [event]);
   }
 
-  const agents: AgentStats[] = agentProfiles.map((profile) => {
+  /*
+   * Qui apparait a l'ecran.
+   *
+   * `agentProfiles` sert encore a l'attribution — il faut savoir qui
+   * est agent pour reporter le geste d'un administrateur — mais une
+   * agente ne lit que sa propre fiche.
+   */
+  const agentsAffiches =
+    pourAgent === null
+      ? agentProfiles
+      : agentProfiles.filter((p) => p.name === pourAgent);
+
+  const agents: AgentStats[] = agentsAffiches.map((profile) => {
     const own = byActor.get(profile.id) ?? [];
 
     const perLead = new Map<string, EventRow[]>();
