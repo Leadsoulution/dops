@@ -24,15 +24,16 @@ export type Portee = string | null;
 /**
  * La cloison est-elle en service ?
  *
- * Elle est **eteinte** tant que les commandes ne sont pas attribuees.
- * Aujourd'hui le champ "affectee a" est vide sur les deux mille deux
- * cent quarante-neuf commandes : allumer la cloison maintenant
- * donnerait une liste vide a chaque agente, et lui refuserait toute
- * modification. Le mecanisme reste en place, pret, et s'allume en
- * passant ce temoin a `true` — une fois les regles d'attribution
- * posees et le stock existant reparti.
+ * Elle est restee eteinte tant que les commandes n'etaient attribuees
+ * a personne : l'allumer alors aurait donne une liste vide a chaque
+ * agente, et lui aurait refuse toute modification. Le stock existant
+ * a ete reparti depuis — les regles d'attribution de l'ecran de
+ * confirmation s'en chargent desormais a l'arrivee.
+ *
+ * Ce temoin reste la pour pouvoir tout rouvrir d'un mot le jour ou il
+ * le faudrait, sans defaire les affectations.
  */
-const CLOISON_ACTIVE = false;
+const CLOISON_ACTIVE = true;
 
 /** La portee de la personne connectee, ou `null` si elle voit tout. */
 export async function porteeCourante(): Promise<Portee> {
