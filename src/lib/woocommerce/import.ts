@@ -9,6 +9,11 @@ import {
 import type { Lead } from "@/components/dashboard/leads-data";
 import { sendPushToAll } from "@/lib/push";
 import { recordLeadCreated } from "@/lib/supabase/lead-events";
+import {
+  attribuerNouvelleCommande,
+  commandeDepuisLead,
+  nouvelleRafale,
+} from "@/lib/supabase/assignation";
 import { emit } from "@/lib/webhooks/send";
 
 /**
@@ -212,6 +217,22 @@ async function importStore(store: WooStore): Promise<WooImportResult> {
   let importees = 0;
 
   if (nouvelles.length > 0) {
+    /*
+     * L'attribution automatique, sur toute la fournee.
+     *
+     * Les compteurs sont partages par la rafale : sans cela, trente
+     * commandes importees ensemble partiraient toutes chez la meme
+     * personne — chacune lirait le meme etat de depart.
+     */
+    const rafale = nouvelleRafale();
+    for (const lead of nouvelles) {
+      const agent = await attribuerNouvelleCommande(
+        commandeDepuisLead(lead),
+        rafale
+      ).catch(() => null);
+      if (agent) lead.assignedTo = agent;
+    }
+
     const posees = await inserer(nouvelles.map(toRow));
     importees = posees.length;
 

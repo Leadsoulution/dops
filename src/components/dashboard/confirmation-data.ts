@@ -1,3 +1,5 @@
+import { MODES_ASSIGNATION } from "@/lib/assignment/config";
+
 /**
  * Statistiques reelles d'un agent, calculees par le serveur a partir du
  * journal des modifications. Les types vivent ici, hors du module
@@ -312,34 +314,14 @@ export const agentPerformance: AgentPerformance[] = [
   },
 ];
 
-export const rebalanceModes = [
-  "Par pourcentage",
-  "Par produit",
-  "Par source",
-  "Par region",
-  "Manuel",
-];
-
-export type ProductCatalogItem = {
-  name: string;
-  sku: string;
-};
-
-export const productCatalog: ProductCatalogItem[] = [
-  { name: "Argan Care Intense", sku: "ARGAN CREME-03" },
-  { name: "Bracelet Atlas Silver", sku: "BRACELET ATLAS-05" },
-  { name: "Diffuseur Atlas Zen", sku: "DIFFUSEUR ATLAS-02" },
-  { name: "Ecouteurs Elite ANC", sku: "ECOUTEURS ANC-01" },
-  { name: "Kit Elan Argan", sku: "KIT ELAN ARGAN-04" },
-  { name: "Lampe Casa Smart", sku: "LAMPE CASA-06" },
-  { name: "Montre Pro X V2", sku: "MONTRE PRO X-V2" },
-  { name: "Organiseur Voyage Nomad", sku: "ORGANIZER NOMAD-01" },
-  { name: "Poudre Drops Casa Soft", sku: "POUDRE DROPS-02" },
-  { name: "Powerbank MagSafe Atlas", sku: "POWERBANK ATLAS-03" },
-  { name: "SAC LO", sku: "SAC LO-01" },
-  { name: "Sac Atlas Marrakech", sku: "SAC MARRAKECH-07" },
-  { name: "Serum Derma Glow", sku: "SERUM DERMA-01" },
-];
+/**
+ * Les modes d'attribution, dans l'ordre du menu.
+ *
+ * La liste vient du moteur : elle sert a la fois a l'ecran et au
+ * serveur, et deux listes auraient fini par diverger — un mode choisi
+ * ici et inconnu la-bas n'attribuerait rien, sans rien dire.
+ */
+export const rebalanceModes: readonly string[] = MODES_ASSIGNATION;
 
 export const sourceKeyOptions = [
   "agent_manual",
@@ -388,11 +370,3 @@ export type AssignedRule = {
   sublabel?: string;
   agent: string;
 };
-
-export const initialProductRules: AssignedRule[] = [];
-
-// Aucune regle par defaut : elles nommeraient des agents qui
-// n'existent pas dans cette equipe.
-export const initialSourceRules: AssignedRule[] = [];
-
-export const initialRegionRules: AssignedRule[] = [];

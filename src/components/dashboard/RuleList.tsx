@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import SelectDropdown from "./SelectDropdown";
-import { agents } from "./leads-data";
 import type { AssignedRule } from "./confirmation-data";
 
 type RuleOption = {
@@ -17,12 +16,19 @@ export default function RuleList({
   options,
   emptyText,
   searchPlaceholder,
+  agents,
 }: {
   rules: AssignedRule[];
   onChange: (rules: AssignedRule[]) => void;
   options: RuleOption[];
   emptyText: string;
   searchPlaceholder: string;
+  /**
+   * Les comptes de l'equipe. Passes par l'ecran plutot que lus ici :
+   * une liste ecrite en dur nommait des agents qui n'existent pas, et
+   * une regle qui designe un fantome n'attribue rien a personne.
+   */
+  agents: string[];
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -51,7 +57,7 @@ export default function RuleList({
         id: `${option.label}-${nextId.current}`,
         label: option.label,
         sublabel: option.sublabel,
-        agent: agents[0],
+        agent: agents[0] ?? "",
       },
     ]);
     setPickerOpen(false);

@@ -6,6 +6,10 @@ import { fetchAll } from "./page";
 import type { Portee } from "./portee";
 import { emit } from "@/lib/webhooks/send";
 import { cityKey, tariffByCityForm } from "./cities";
+import {
+  attribuerNouvelleCommande,
+  commandeDepuisLead,
+} from "./assignation";
 import type { Lead, LeadSource, LeadStatus } from "@/components/dashboard/leads-data";
 
 /**
@@ -401,9 +405,23 @@ export async function findLeadByTrackingNumber(
 
 export async function createLead(lead: Partial<Lead>): Promise<Lead> {
   const supabase = getSupabaseServerClient();
+
+  /*
+   * L'attribution automatique, si elle est en service.
+   *
+   * Une commande deja attribuee par celui qui la cree garde son agent :
+   * la regle sert a remplir les blancs, pas a defaire un choix.
+   */
+  const assigne =
+    lead.assignedTo?.trim() ||
+    (await attribuerNouvelleCommande(commandeDepuisLead(lead)).catch(
+      () => null
+    )) ||
+    lead.assignedTo;
+
   const { data, error } = await supabase
     .from("leads")
-    .insert(toRow(lead))
+    .insert(toRow({ ...lead, assignedTo: assigne }))
     .select(COLUMNS)
     .single();
 
