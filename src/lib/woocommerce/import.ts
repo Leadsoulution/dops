@@ -7,7 +7,7 @@ import {
   type WooStore,
 } from "./client";
 import type { Lead } from "@/components/dashboard/leads-data";
-import { sendPushToAll } from "@/lib/push";
+import { sendPushCiblee } from "@/lib/push";
 import { recordLeadCreated } from "@/lib/supabase/lead-events";
 import {
   attribuerNouvelleCommande,
@@ -260,25 +260,31 @@ async function importStore(store: WooStore): Promise<WooImportResult> {
       if (lead) void emit("lead.created", { ...lead, id: row.id } as Lead);
     }
 
-    // Previent les telephones, y compris application fermee. L'import
-    // etant declenche par le webhook de la boutique, l'alerte part meme
-    // si personne n'a l'application ouverte.
-    const premiere = nouvelles[0];
-    await sendPushToAll(
-      nouvelles.length === 1
-        ? {
-            title: "Nouvelle commande",
-            body: `${premiere.client} - ${premiere.amount}${premiere.ville ? ` - ${premiere.ville}` : ""}`,
-            tag: `commande-${premiere.reference}`,
-            kind: "order",
-          }
-        : {
-            title: `${nouvelles.length} nouvelles commandes`,
-            body: nouvelles.map((l) => l.client).slice(0, 3).join(", "),
-            tag: "commandes",
-            kind: "order",
-          }
-    );
+    /*
+     * Previent les telephones, y compris application fermee. L'import
+     * etant declenche par le webhook de la boutique, l'alerte part meme
+     * si personne n'a l'application ouverte.
+     *
+     * Chacune n'est prevenue que des siennes : une agente qui ne peut
+     * pas ouvrir une commande n'a aucune raison d'etre reveillee pour
+     * elle. Les administrateurs recoivent le compte complet, en une
+     * seule alerte, comme avant la cloison.
+     */
+    const parAgente = new Map<string, Partial<Lead>[]>();
+    for (const lead of nouvelles) {
+      const nom = lead.assignedTo?.trim();
+      if (!nom) continue;
+      const liste = parAgente.get(nom);
+      if (liste) liste.push(lead);
+      else parAgente.set(nom, [lead]);
+    }
+
+    await Promise.all([
+      sendPushCiblee(resumeDeLArrivee(nouvelles), { admins: true }),
+      ...[...parAgente].map(([agente, siennes]) =>
+        sendPushCiblee(resumeDeLArrivee(siennes), { agents: [agente] })
+      ),
+    ]);
   }
 
   return {
@@ -393,6 +399,30 @@ function orderAttribution(order: WooOrder) {
     utmCampaign: lire("utm_campaign"),
     utmContent: lire("utm_content"),
   };
+}
+
+/**
+ * Ce qu'annonce une arrivee de commandes.
+ *
+ * Une seule : le client, le montant, la ville — de quoi decider s'il
+ * faut ouvrir l'application. Plusieurs : le compte, et les premiers
+ * noms.
+ */
+function resumeDeLArrivee(leads: Partial<Lead>[]) {
+  const premiere = leads[0];
+  return leads.length === 1
+    ? {
+        title: "Nouvelle commande",
+        body: `${premiere.client} - ${premiere.amount}${premiere.ville ? ` - ${premiere.ville}` : ""}`,
+        tag: `commande-${premiere.reference}`,
+        kind: "order" as const,
+      }
+    : {
+        title: `${leads.length} nouvelles commandes`,
+        body: leads.map((l) => l.client).slice(0, 3).join(", "),
+        tag: "commandes",
+        kind: "order" as const,
+      };
 }
 
 /** Mapping vers les colonnes de `leads`, en snake_case. */

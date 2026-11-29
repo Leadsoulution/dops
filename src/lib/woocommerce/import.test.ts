@@ -34,7 +34,7 @@ vi.mock("./client", () => ({
       : Promise.resolve(parBoutique[store.id] ?? commandes),
 }));
 
-vi.mock("@/lib/push", () => ({ sendPushToAll: () => Promise.resolve() }));
+vi.mock("@/lib/push", () => ({ sendPushCiblee: () => Promise.resolve() }));
 vi.mock("@/lib/supabase/lead-events", () => ({
   recordLeadCreated: () => Promise.resolve(),
 }));

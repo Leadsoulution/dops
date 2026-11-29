@@ -97,24 +97,98 @@ export function sendDeliveredPush(lead: {
   client: string;
   amount: string;
   reference: string;
+  assignedTo?: string | null;
 }): Promise<PushResult> {
-  return sendPushToAll({
-    title: "Commande livree",
-    body: `${lead.client} - ${lead.amount} encaisse`,
-    tag: `livree-${lead.reference}`,
-    kind: "payment",
-  });
+  // La commande d'une collegue ne sonne pas sur le telephone d'a cote :
+  // l'agente a qui elle revient, et les administrateurs qui suivent
+  // l'ensemble. Une commande sans proprietaire ne regarde qu'eux.
+  return sendPushCiblee(
+    {
+      title: "Commande livree",
+      body: `${lead.client} - ${lead.amount} encaisse`,
+      tag: `livree-${lead.reference}`,
+      kind: "payment",
+    },
+    { agents: lead.assignedTo ? [lead.assignedTo] : [], admins: true }
+  );
+}
+
+/** Qui est vise par une alerte, par nom de compte et par role. */
+export type Destinataires = { agents?: string[]; admins?: boolean };
+
+/**
+ * Les comptes vises, resolus en identifiants.
+ *
+ * Le nom sert de cle parce que c'est lui que porte la commande : la
+ * colonne "affectee a" retient un nom, pas un identifiant.
+ */
+async function idsDesDestinataires(cible: Destinataires): Promise<string[]> {
+  const supabase = getSupabaseServerClient();
+  const { data } = await supabase.from("profiles").select("id,name,role");
+  const profils = (data ?? []) as { id: string; name: string; role: string }[];
+  const noms = new Set(
+    (cible.agents ?? []).map((n) => n.trim()).filter(Boolean)
+  );
+  return profils
+    .filter((p) => (cible.admins && p.role === "Admin") || noms.has(p.name))
+    .map((p) => p.id);
+}
+
+/** Alerte adressee : seuls les comptes vises la recoivent. */
+export async function sendPushCiblee(
+  payload: PushPayload,
+  cible: Destinataires
+): Promise<PushResult> {
+  if (!isSupabaseServerConfigured || !ensureConfigured()) {
+    return { sent: 0, failures: [{ message: "Clefs push non configurees.", removed: false }] };
+  }
+  return envoyer(payload, await idsDesDestinataires(cible));
+}
+
+/** Alerte adressee a un seul appareil connu par son compte. */
+export async function sendPushToProfile(
+  payload: PushPayload,
+  profileId: string
+): Promise<PushResult> {
+  if (!isSupabaseServerConfigured || !ensureConfigured()) {
+    return { sent: 0, failures: [{ message: "Clefs push non configurees.", removed: false }] };
+  }
+  return envoyer(payload, [profileId]);
 }
 
 export async function sendPushToAll(payload: PushPayload): Promise<PushResult> {
   if (!isSupabaseServerConfigured || !ensureConfigured()) {
     return { sent: 0, failures: [{ message: "Clefs push non configurees.", removed: false }] };
   }
+  return envoyer(payload, null);
+}
+
+/**
+ * L'envoi proprement dit.
+ *
+ * `profils` a `null` vise tout le monde. Une liste vide ne vise
+ * personne — et surtout pas tout le monde : c'est la confusion qui
+ * ferait sonner une commande chez l'equipe entiere le jour ou le nom
+ * de l'agente ne correspond a aucun compte.
+ *
+ * Un appareil dont on ignore le compte ne recoit que les alertes
+ * generales : sous cloison, on ne sait pas a qui il appartient.
+ */
+async function envoyer(
+  payload: PushPayload,
+  profils: string[] | null
+): Promise<PushResult> {
+  if (profils !== null && profils.length === 0) {
+    return { sent: 0, failures: [{ message: "Aucun destinataire.", removed: false }] };
+  }
 
   const supabase = getSupabaseServerClient();
-  const { data } = await supabase
+  const requete = supabase
     .from("push_subscriptions")
     .select("endpoint,p256dh,auth");
+  const { data } = await (profils === null
+    ? requete
+    : requete.in("profile_id", profils));
 
   const subscriptions = (data ?? []) as {
     endpoint: string;
