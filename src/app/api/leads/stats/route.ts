@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { getSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { porteeCourante } from "@/lib/supabase/portee";
 
 /**
  * Compteurs de l'en-tete.
@@ -26,13 +27,22 @@ export async function GET() {
   try {
     const supabase = getSupabaseServerClient();
 
+    /*
+     * Les compteurs suivent la meme cloison que la liste : une agente
+     * compte ses commandes, pas celles de l'equipe. Sans cela, l'en-tete
+     * annoncerait deux mille commandes a quelqu'un qui n'en voit que
+     * trente.
+     */
+    const portee = await porteeCourante();
     // `head: true` ne ramene que le compte, pas les lignes.
+    const compte = () =>
+      supabase.from("leads").select("id", { count: "exact", head: true });
+
+    const toutes = compte();
+    const acceptees = compte().in("status", CONFIRMED);
     const [total, confirmees] = await Promise.all([
-      supabase.from("leads").select("id", { count: "exact", head: true }),
-      supabase
-        .from("leads")
-        .select("id", { count: "exact", head: true })
-        .in("status", CONFIRMED),
+      portee === null ? toutes : toutes.eq("assigned_to", portee),
+      portee === null ? acceptees : acceptees.eq("assigned_to", portee),
     ]);
 
     if (total.error) throw new Error(total.error.message);

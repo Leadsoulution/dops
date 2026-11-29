@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLead, listLeads, updateLead, updateLeads } from "@/lib/supabase/leads";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { porteeCourante } from "@/lib/supabase/portee";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { recordLeadChanges } from "@/lib/supabase/lead-events";
 import { shouldDispatch } from "@/lib/forcelog/dispatch";
@@ -16,7 +17,9 @@ function notConfigured() {
 export async function GET() {
   if (!isSupabaseServerConfigured) return notConfigured();
   try {
-    return NextResponse.json({ leads: await listLeads() });
+    // Chaque agente ne recoit que ses commandes ; un administrateur
+    // recoit tout. Le tri se fait dans la requete, pas a l'affichage.
+    return NextResponse.json({ leads: await listLeads(await porteeCourante()) });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },

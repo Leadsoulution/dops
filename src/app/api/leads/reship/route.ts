@@ -5,6 +5,7 @@ import { getSessionProfile } from "@/lib/supabase/auth";
 import { listLeadEvents, recordLeadChanges } from "@/lib/supabase/lead-events";
 import { dispatchLead } from "@/lib/carriers/dispatch";
 import { referenceRenvoi, refusDeRenvoi } from "@/lib/carriers/reship";
+import { porteeCourante } from "@/lib/supabase/portee";
 import type { Lead } from "@/components/dashboard/leads-data";
 
 /**
@@ -51,7 +52,9 @@ export async function POST(request: NextRequest) {
   const actor = { name: profile.name, id: profile.id };
 
   try {
-    const toutes = await listLeads();
+    // Une agente ne renvoie que ses propres colis : la liste est deja
+    // filtree a la lecture, une commande hors portee reste introuvable.
+    const toutes = await listLeads(await porteeCourante());
     const renvoyees: Lead[] = [];
     const refus: { reference: string; raison: string }[] = [];
 

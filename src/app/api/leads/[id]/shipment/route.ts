@@ -4,6 +4,7 @@ import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { recordLeadChanges } from "@/lib/supabase/lead-events";
 import { cancelSpeedafParcel } from "@/lib/speedaf/amend";
+import { porteeCourante } from "@/lib/supabase/portee";
 
 /**
  * L'envoi d'une commande, sans la commande.
@@ -49,7 +50,11 @@ export async function DELETE(
   }
 
   try {
-    const lead = (await listLeads()).find((l) => l.id === id);
+    // Hors de sa portee, la commande reste introuvable pour l'agente :
+    // le suivi d'un colis qui ne la concerne pas ne la regarde pas.
+    const lead = (await listLeads(await porteeCourante())).find(
+      (l) => l.id === id
+    );
     if (!lead) {
       return NextResponse.json({ error: "Commande introuvable." }, { status: 404 });
     }

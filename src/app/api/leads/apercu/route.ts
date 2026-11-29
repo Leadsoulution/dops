@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { listLeadApercus } from "@/lib/supabase/leads";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { porteeCourante } from "@/lib/supabase/portee";
 
 /**
  * De quoi savoir si la liste a bouge, sans la rapatrier.
@@ -19,7 +20,7 @@ export async function GET() {
     return NextResponse.json({ error: "Supabase non configure." }, { status: 500 });
   }
   try {
-    return NextResponse.json({ apercus: await listLeadApercus() });
+    return NextResponse.json({ apercus: await listLeadApercus(await porteeCourante()) });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },

@@ -10,6 +10,7 @@ import {
   needsDeliveryFollowUp,
   type FollowUpKind,
 } from "@/lib/follow-up";
+import type { Portee } from "./portee";
 
 /**
  * Les files de relance, pretes a afficher.
@@ -110,7 +111,10 @@ const CHAMPS =
   "stock_items,tracking_number,delivery_status,delivery_status_code,deliverer," +
   "deliverer_phone,delivery_date,created_at,last_modified_at";
 
-export async function getFollowUps(userId: string): Promise<{
+export async function getFollowUps(
+  userId: string,
+  pourAgent: Portee = null
+): Promise<{
   confirmation: FollowUpLead[];
   livraison: FollowUpLead[];
   traite: FollowUpLead[];
@@ -118,7 +122,16 @@ export async function getFollowUps(userId: string): Promise<{
   const supabase = getSupabaseServerClient();
 
   const [rows, produits, suivis] = await Promise.all([
-    fetchAll<Row>(() => supabase.from("leads").select(CHAMPS)),
+    // Les files de relance suivent la meme cloison que la liste des
+    // commandes : on ne rappelle pas le client d'une collegue.
+    fetchAll<Row>(() => {
+      // Le type des colonnes est donne a la lecture : `CHAMPS` est une
+      // chaine assemblee, que Supabase ne sait pas interpreter seul.
+      const requete = supabase.from("leads").select<string, Row>(CHAMPS);
+      return pourAgent === null
+        ? requete
+        : requete.eq("assigned_to", pourAgent);
+    }),
     supabase
       .from("products")
       .select("name,image,forcelog_ref")

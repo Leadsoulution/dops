@@ -10,6 +10,7 @@ import { getSessionProfile } from "@/lib/supabase/auth";
 import { recordLeadChanges } from "@/lib/supabase/lead-events";
 import { AUTO_DISPATCH_STATUS, shouldDispatch } from "@/lib/forcelog/dispatch";
 import { dispatchLead } from "@/lib/carriers/dispatch";
+import { dansLaPortee, porteeCourante } from "@/lib/supabase/portee";
 import { cancelSpeedafParcel, colisARefaire } from "@/lib/speedaf/amend";
 
 function notConfigured() {
@@ -37,6 +38,24 @@ export async function PATCH(
     const profile = await getSessionProfile();
     const actor = { name: profile?.name ?? "Systeme", id: profile?.id };
     const avant = (await listLeads()).find((l) => l.id === id);
+
+    /*
+     * La cloison vaut aussi pour l'ecriture.
+     *
+     * Masquer les commandes des autres ne suffit pas : un identifiant
+     * se recopie, et rien n'empecherait sinon de changer le statut
+     * d'une commande qu'on n'a pas le droit de voir.
+     *
+     * Une commande inconnue de la base passe : c'est une erreur
+     * d'identifiant, que la mise a jour signalera elle-meme.
+     */
+    const portee = await porteeCourante();
+    if (avant && !dansLaPortee(avant, portee)) {
+      return NextResponse.json(
+        { error: "Cette commande n'est pas la votre." },
+        { status: 403 }
+      );
+    }
 
     let lead = await updateLead(id, changes);
     if (avant) await recordLeadChanges(avant, lead, actor);

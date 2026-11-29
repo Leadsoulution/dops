@@ -3,6 +3,7 @@ import { imageOfOrder, productImageIndex } from "@/lib/product-image";
 import { getCarrierRouting } from "./carriers";
 import { carrierFacturant, carrierOfLead } from "@/lib/carriers/registry";
 import { fetchAll } from "./page";
+import type { Portee } from "./portee";
 import { emit } from "@/lib/webhooks/send";
 import { cityKey, tariffByCityForm } from "./cities";
 import type { Lead, LeadSource, LeadStatus } from "@/components/dashboard/leads-data";
@@ -164,7 +165,7 @@ export function toRow(lead: Partial<Lead>): Partial<LeadRow> {
 const COLUMNS =
   "id,reference,product_label,product_name,item_count,client,phone,source,assigned_to,amount,status,shipping,date,ville,tarif,quartier,adresse,tracking_number,tracking_error,delivery_status,delivery_status_code,payment_status,deliverer,deliverer_phone,delivery_date,parcel_type,stock_items,carrier,customer_note,restocked_at,woo_order_id,woo_store,utm_source,utm_medium,utm_campaign,utm_content,last_modified_by,last_modified_at";
 
-export async function listLeads(): Promise<Lead[]> {
+export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
   const supabase = getSupabaseServerClient();
   // `id` departage les `created_at` identiques : sans lui, deux lignes de
   // meme horodatage ressortent dans un ordre arbitraire, et une ligne
@@ -175,13 +176,22 @@ export async function listLeads(): Promise<Lead[]> {
   // requetes ne se doivent rien.
   const campagnesPromise = nomsDesCampagnes();
 
-  const data = await fetchAll<LeadRow>(() =>
-    supabase
+  /*
+   * La portee est posee dans la requete, pas apres.
+   *
+   * Une agente ne doit pas recevoir les commandes des autres, meme
+   * pour les ecarter a l'affichage : elles seraient deja parties dans
+   * son navigateur, et l'adresse de l'API se lit directement. Les
+   * traitements internes passent `null` et lisent tout, comme avant.
+   */
+  const data = await fetchAll<LeadRow>(() => {
+    const requete = supabase
       .from("leads")
       .select(COLUMNS)
       .order("created_at", { ascending: false })
-      .order("id", { ascending: true })
-  );
+      .order("id", { ascending: true });
+    return pourAgent === null ? requete : requete.eq("assigned_to", pourAgent);
+  });
 
   /*
    * Les noms de campagnes partent en meme temps que les commandes,
@@ -220,7 +230,9 @@ export type LeadApercu = Pick<
   | "assignedTo"
 >;
 
-export async function listLeadApercus(): Promise<LeadApercu[]> {
+export async function listLeadApercus(
+  pourAgent: Portee = null
+): Promise<LeadApercu[]> {
   const supabase = getSupabaseServerClient();
   const data = await fetchAll<{
     id: string;
@@ -229,13 +241,14 @@ export async function listLeadApercus(): Promise<LeadApercu[]> {
     payment_status: string | null;
     tracking_number: string | null;
     assigned_to: string | null;
-  }>(() =>
-    supabase
+  }>(() => {
+    const requete = supabase
       .from("leads")
       .select("id,status,delivery_status,payment_status,tracking_number,assigned_to")
       .order("created_at", { ascending: false })
-      .order("id", { ascending: true })
-  );
+      .order("id", { ascending: true });
+    return pourAgent === null ? requete : requete.eq("assigned_to", pourAgent);
+  });
 
   return data.map((r) => ({
     id: r.id,
