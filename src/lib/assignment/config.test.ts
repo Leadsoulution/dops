@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agentPourCommande,
+  reglageRenomme,
   CONFIG_PAR_DEFAUT,
   couvreLeJour,
   normaliserConfig,
@@ -230,5 +231,49 @@ describe("normaliserConfig", () => {
   it("garde les nombres de la reassignation", () => {
     const c = normaliserConfig({ retourEnFile: 45, tentatives: 2, transfert: 6 });
     expect([c.retourEnFile, c.tentatives, c.transfert]).toEqual([45, 2, 6]);
+  });
+});
+
+/**
+ * Renommer un compte ne doit pas rendre ses commandes orphelines : la
+ * cloison compare la colonne "affectee a" au nom du compte connecte,
+ * et deux noms qui ne concordent plus vident l'application de la
+ * personne concernee.
+ */
+describe("reglageRenomme", () => {
+  const complet = config({
+    mode: "Par date",
+    poids: { amine: 10, Sanaa: 10 },
+    exclus: ["amine"],
+    secours: "amine",
+    reglesDate: [
+      { id: "1", du: "2026-11-30", au: "", agents: ["Agent Ai", "amine"] },
+    ],
+    reglesProduit: [{ id: "p", label: "magic heart", agent: "amine" }],
+    reglesSource: [{ id: "s", label: "facebook", agent: "amine" }],
+    reglesRegion: [{ id: "r", label: "Casablanca", agent: "amine" }],
+  });
+
+  it("remplace le nom partout ou il apparait", () => {
+    const apres = reglageRenomme(complet, "amine", "Mariam");
+    expect(apres.reglesDate[0].agents).toEqual(["Agent Ai", "Mariam"]);
+    expect(apres.reglesProduit[0].agent).toBe("Mariam");
+    expect(apres.reglesSource[0].agent).toBe("Mariam");
+    expect(apres.reglesRegion[0].agent).toBe("Mariam");
+    expect(apres.exclus).toEqual(["Mariam"]);
+    expect(apres.secours).toBe("Mariam");
+    expect(apres.poids).toEqual({ Mariam: 10, Sanaa: 10 });
+  });
+
+  it("ne touche pas aux autres", () => {
+    const apres = reglageRenomme(complet, "amine", "Mariam");
+    expect(apres.poids.Sanaa).toBe(10);
+    expect(apres.reglesDate[0].agents[0]).toBe("Agent Ai");
+  });
+
+  it("ne fait rien quand il n'y a rien a renommer", () => {
+    expect(reglageRenomme(complet, "amine", "amine")).toBe(complet);
+    expect(reglageRenomme(complet, "", "Mariam")).toBe(complet);
+    expect(reglageRenomme(complet, "amine", "  ")).toBe(complet);
   });
 });

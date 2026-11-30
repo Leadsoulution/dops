@@ -1,4 +1,5 @@
 import { getSupabaseServerClient } from "./server";
+import { renommerAgent } from "./assignation";
 import type { TeamMember } from "@/components/dashboard/users-data";
 
 /**
@@ -140,6 +141,27 @@ export async function updateProfile(
   changes: Partial<TeamMember>
 ): Promise<TeamMember> {
   const supabase = getSupabaseServerClient();
+
+  /*
+   * Le nom d'avant, lu avant de l'ecraser.
+   *
+   * Les commandes retiennent leur agente par son nom, et la cloison
+   * compare ce nom a celui du compte connecte. Renommer la fiche
+   * seulement laissait les commandes au nom d'avant : la personne
+   * ouvrait une application vide sur son propre travail.
+   */
+  const ancien = changes.name
+    ? (
+        (
+          await supabase
+            .from("profiles")
+            .select("name")
+            .eq("id", id)
+            .maybeSingle()
+        ).data as { name: string } | null
+      )?.name ?? null
+    : null;
+
   const { data, error } = await supabase
     .from("profiles")
     .update(toRow(changes))
@@ -154,6 +176,13 @@ export async function updateProfile(
     await supabase.auth.admin.updateUserById(id, {
       email: changes.email.trim().toLowerCase(),
     });
+  }
+
+  // Les commandes et les regles d'attribution suivent le nouveau nom.
+  // N'echoue pas la modification : la fiche est deja enregistree, et
+  // le report se refait en renommant a nouveau.
+  if (ancien && changes.name) {
+    await renommerAgent(ancien, changes.name).catch(() => 0);
   }
   return toMember(data as ProfileRow);
 }

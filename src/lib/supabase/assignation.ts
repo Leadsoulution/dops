@@ -9,6 +9,7 @@ import {
   agentPourCommande,
   ASSIGNATION_SETTINGS_ID,
   normaliserConfig,
+  reglageRenomme,
   type CommandeAAttribuer,
   type ConfigAssignation,
 } from "@/lib/assignment/config";
@@ -51,6 +52,36 @@ type LigneAAttribuer = {
   source: string | null;
   ville: string | null;
 };
+
+/**
+ * Reporte un changement de nom sur les commandes attribuees.
+ *
+ * La cloison compare la colonne "affectee a" au nom du compte
+ * connecte : tant que les deux ne concordent pas, la personne ouvre
+ * une application vide sur ses propres commandes.
+ *
+ * Rend le nombre de commandes reportees.
+ */
+export async function renommerAgent(
+  ancien: string,
+  nouveau: string
+): Promise<number> {
+  const avant = ancien.trim();
+  const apres = nouveau.trim();
+  if (!avant || !apres || avant === apres) return 0;
+
+  const supabase = getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("leads")
+    .update({ assigned_to: apres })
+    .eq("assigned_to", avant)
+    .select("id");
+  if (error) throw new Error(error.message);
+
+  const config = await getConfigAssignation();
+  await saveConfigAssignation(reglageRenomme(config, avant, apres));
+  return (data ?? []).length;
+}
 
 /**
  * Les codes article d'une commande.

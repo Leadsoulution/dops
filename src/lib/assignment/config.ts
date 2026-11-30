@@ -212,6 +212,45 @@ export function agentPourCommande(
   return config.secours?.trim() || null;
 }
 
+/**
+ * Le meme reglage, un nom remplace par un autre.
+ *
+ * Les regles designent les agentes par leur nom — c'est lui que porte
+ * la colonne "affectee a". Renommer un compte sans reporter ici laisse
+ * des regles qui nomment quelqu'un qui n'existe plus : elles
+ * continuent d'attribuer des commandes a un fantome, et personne ne
+ * les voit.
+ */
+export function reglageRenomme(
+  config: ConfigAssignation,
+  ancien: string,
+  nouveau: string
+): ConfigAssignation {
+  const avant = ancien.trim();
+  const apres = nouveau.trim();
+  if (!avant || !apres || avant === apres) return config;
+  const change = (nom: string) => (nom.trim() === avant ? apres : nom);
+
+  const poids: Record<string, number> = {};
+  for (const [nom, part] of Object.entries(config.poids)) {
+    poids[change(nom)] = part;
+  }
+
+  return {
+    ...config,
+    poids,
+    exclus: config.exclus.map(change),
+    secours: change(config.secours),
+    reglesDate: config.reglesDate.map((r) => ({
+      ...r,
+      agents: r.agents.map(change),
+    })),
+    reglesProduit: config.reglesProduit.map((r) => ({ ...r, agent: change(r.agent) })),
+    reglesSource: config.reglesSource.map((r) => ({ ...r, agent: change(r.agent) })),
+    reglesRegion: config.reglesRegion.map((r) => ({ ...r, agent: change(r.agent) })),
+  };
+}
+
 function texte(valeur: unknown): string {
   return typeof valeur === "string" ? valeur.trim().slice(0, 200) : "";
 }
