@@ -555,7 +555,7 @@ export default function LeadsCommandesPage() {
     campagne: isAdmin
       ? [...uniqueValues((l) => l.campaignName), SANS_CAMPAGNE]
       : [],
-    agents: uniqueValues((l) => assigneeName(l.lastModifiedBy)),
+    agents: uniqueValues((l) => l.assignedTo?.trim() || undefined),
     confirmation: uniqueValues((l) => l.status),
     livraison: uniqueValues((l) => l.deliveryStatus),
     transporteur: uniqueValues(carrierLabel),
@@ -578,7 +578,7 @@ export default function LeadsCommandesPage() {
     (filters.campagne.length === 0 ||
       filters.campagne.includes(lead.campaignName ?? SANS_CAMPAGNE)) &&
     (filters.agents.length === 0 ||
-      filters.agents.includes(assigneeName(lead.lastModifiedBy) ?? "")) &&
+      filters.agents.includes(lead.assignedTo?.trim() ?? "")) &&
     (filters.confirmation.length === 0 ||
       filters.confirmation.includes(lead.status)) &&
     (filters.livraison.length === 0 ||
@@ -999,7 +999,7 @@ export default function LeadsCommandesPage() {
       lead.client,
       lead.phone,
       lead.source,
-      assigneeName(lead.lastModifiedBy) ?? "",
+      lead.assignedTo?.trim() ?? "",
       // Le montant arrondi : celui qui sera reellement encaisse.
       displayAmount(lead.amount),
       lead.status,
@@ -1642,20 +1642,28 @@ export default function LeadsCommandesPage() {
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-gray-600">
                     {/*
-                      La derniere personne a avoir touche la commande :
-                      c'est elle qui s'en occupe. Une commande importee
-                      par la boutique n'a encore ete prise par personne,
-                      la case reste donc vide.
+                      L'agente a qui la commande revient.
+
+                      La colonne montrait la derniere personne a y avoir
+                      touche. Depuis que les commandes sont reparties,
+                      c'est l'attribution qui decide de qui la voit et
+                      qui peut la modifier : afficher autre chose ici
+                      laissait croire a une repartition qui n'etait pas
+                      celle appliquee. Le dernier geste reste lisible en
+                      survolant la case.
                     */}
                     {(() => {
-                      const assigne = assigneeName(lead.lastModifiedBy);
+                      const assigne = lead.assignedTo?.trim();
+                      const dernier = assigneeName(lead.lastModifiedBy);
                       return assigne ? (
                         <span
                           title={
-                            lead.lastModifiedAt
-                              ? new Date(lead.lastModifiedAt).toLocaleString("fr-FR", {
-                                  timeZone: "Africa/Casablanca",
-                                })
+                            dernier
+                              ? `Dernier geste : ${dernier}${
+                                  lead.lastModifiedAt
+                                    ? ` le ${new Date(lead.lastModifiedAt).toLocaleString("fr-FR", { timeZone: "Africa/Casablanca" })}`
+                                    : ""
+                                }`
                               : undefined
                           }
                           className="flex items-center gap-1"
@@ -1878,11 +1886,12 @@ export default function LeadsCommandesPage() {
                     {lead.client}
                   </p>
                   <p className="font-mono text-[12.5px] text-gray-400">{lead.phone}</p>
-                  {/* Rien a montrer tant que personne n'a pris la commande. */}
-                  {assigneeName(lead.lastModifiedBy) && (
+                  {/* L'agente a qui la commande revient, comme en colonne
+                      sur grand ecran. Rien tant qu'elle n'est a personne. */}
+                  {lead.assignedTo?.trim() && (
                     <p className="mt-1 flex items-center gap-1 text-[12.5px] text-gray-500">
                       <User className="h-3 w-3" />
-                      {assigneeName(lead.lastModifiedBy)}
+                      {lead.assignedTo.trim()}
                     </p>
                   )}
                 </div>

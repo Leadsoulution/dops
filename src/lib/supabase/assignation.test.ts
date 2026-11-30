@@ -6,7 +6,11 @@ vi.mock("./server", () => ({
   isSupabaseServerConfigured: false,
 }));
 
-import { commandeDepuisLead, refsDeLaCommande } from "./assignation";
+import {
+  commandeDepuisLead,
+  jourDeLaCommande,
+  refsDeLaCommande,
+} from "./assignation";
 
 /**
  * `stock_items` est une chaine, pas une liste : c'est elle qui dit ce
@@ -57,5 +61,40 @@ describe("commandeDepuisLead", () => {
     const c = commandeDepuisLead({});
     expect(c.refs).toEqual([]);
     expect(c.produit).toBe("");
+  });
+});
+
+/**
+ * La date qui decide a qui revient une commande.
+ *
+ * Une fournee importee a une heure du matin portait un seul horodatage
+ * d'arrivee alors qu'elle contenait des commandes de la veille : une
+ * regle "a partir du 30" les a toutes prises pour des commandes du 30,
+ * quand l'ecran affichait bien le 29.
+ */
+describe("jourDeLaCommande", () => {
+  it("lit la date francaise affichee sur la commande", () => {
+    expect(jourDeLaCommande("29 nov. 2026, 23:44")).toBe("2026-11-29");
+    expect(jourDeLaCommande("30 nov. 2026, 00:17")).toBe("2026-11-30");
+  });
+
+  it("prefere la date de la commande a celle de son arrivee", () => {
+    // Les deux commandes ci-dessus sont entrees dans la meme fournee.
+    expect(jourDeLaCommande("29 nov. 2026, 23:44", "2026-11-30T01:16:48Z")).toBe(
+      "2026-11-29"
+    );
+  });
+
+  it("lit aussi le format des colis importes du transporteur", () => {
+    expect(jourDeLaCommande("2026-09-11 16:12")).toBe("2026-09-11");
+  });
+
+  it("se rabat sur l'arrivee quand la date est illisible", () => {
+    expect(jourDeLaCommande(null, "2026-11-30T01:16:48Z")).toBe("2026-11-30");
+    expect(jourDeLaCommande("", "2026-11-30T01:16:48Z")).toBe("2026-11-30");
+  });
+
+  it("rend une chaine vide quand on ne sait rien", () => {
+    expect(jourDeLaCommande(null)).toBe("");
   });
 });

@@ -15,6 +15,7 @@ import {
 } from "@/lib/assignment/config";
 import type { Compteurs } from "@/lib/assignment/regles";
 import type { Actor } from "./lead-events";
+import { parseLeadDate } from "@/components/dashboard/leads-data";
 
 /**
  * L'attribution des commandes, appliquee en masse.
@@ -46,12 +47,38 @@ export async function saveConfigAssignation(
 
 type LigneAAttribuer = {
   id: string;
+  date: string | null;
   created_at: string;
   product_name: string | null;
   stock_items: string | null;
   source: string | null;
   ville: string | null;
 };
+
+/**
+ * Le jour d'une commande, au format AAAA-MM-JJ.
+ *
+ * C'est la date de la commande qui compte, pas celle de son arrivee
+ * ici. Une fournee importee a une heure du matin contenait des
+ * commandes de la veille : toutes portaient le meme horodatage
+ * d'import, et une regle "a partir du 30" les a prises pour des
+ * commandes du 30. L'ecran, lui, affichait bien le 29.
+ *
+ * L'horodatage d'import reste le filet : une commande dont la date est
+ * illisible vaut mieux rangee a son arrivee que nulle part.
+ */
+export function jourDeLaCommande(
+  date: string | null | undefined,
+  arrivee?: string | null
+): string {
+  const lue = parseLeadDate(date ?? undefined);
+  if (lue) {
+    const mois = `${lue.getMonth() + 1}`.padStart(2, "0");
+    const jour = `${lue.getDate()}`.padStart(2, "0");
+    return `${lue.getFullYear()}-${mois}-${jour}`;
+  }
+  return (arrivee ?? "").slice(0, 10);
+}
 
 /**
  * Reporte un changement de nom sur les commandes attribuees.
@@ -100,9 +127,7 @@ export function refsDeLaCommande(stockItems: string | null): string[] {
 
 function versCommande(row: LigneAAttribuer): CommandeAAttribuer {
   return {
-    // La colonne `date` est un libelle francais ("29 nov. 2026, 16:39"),
-    // qui ne se compare pas. L'horodatage de creation, lui, se range.
-    jour: (row.created_at ?? "").slice(0, 10),
+    jour: jourDeLaCommande(row.date, row.created_at),
     refs: refsDeLaCommande(row.stock_items),
     produit: row.product_name ?? "",
     source: row.source ?? "",
@@ -144,7 +169,7 @@ export async function dispatcherNonAffectees(
   const lignes = await fetchAll<LigneAAttribuer>(() =>
     supabase
       .from("leads")
-      .select("id,created_at,product_name,stock_items,source,ville")
+      .select("id,date,created_at,product_name,stock_items,source,ville")
       .or("assigned_to.is.null,assigned_to.eq.")
       // Les plus anciennes d'abord : le partage en pourcentage suit
       // l'ordre d'arrivee, comme il le ferait au fil de l'eau.
@@ -325,15 +350,16 @@ export async function attribuerNouvelleCommande(
 
 /** La commande telle que le moteur la lit, depuis ce qu'on sait d'elle. */
 export function commandeDepuisLead(lead: {
+  date?: string | null;
   productName?: string | null;
   stockItems?: string | null;
   source?: string | null;
   ville?: string | null;
 }): CommandeAAttribuer {
   return {
-    // Une commande qui arrive date d'aujourd'hui : elle n'est pas
-    // encore en base, et son horodatage de creation n'existe pas.
-    jour: new Date().toISOString().slice(0, 10),
+    // La date que porte la commande ; a defaut, aujourd'hui — elle
+    // n'est pas encore en base et n'a pas d'horodatage d'arrivee.
+    jour: jourDeLaCommande(lead.date, new Date().toISOString()),
     refs: refsDeLaCommande(lead.stockItems ?? null),
     produit: lead.productName ?? "",
     source: lead.source ?? "",
