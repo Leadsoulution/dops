@@ -158,9 +158,21 @@ export default function CreateCommandeModal({
   const [stockError, setStockError] = useState<string | null>(null);
   const [stockQuantities, setStockQuantities] = useState<Record<string, number>>({});
 
-  // Le stock ForceLog n'est charge qu'a la demande, au moment ou l'on
-  // bascule sur "colis de stock" : inutile d'appeler le transporteur
-  // autrement, et cela evite un effet declenche par un changement d'etat.
+  /*
+   * Le catalogue n'est charge qu'a la demande, au moment ou l'on
+   * bascule sur "colis de stock" : cela evite un appel inutile et un
+   * effet declenche par un changement d'etat.
+   *
+   * La liste vient du catalogue et non de l'inventaire en direct d'un
+   * transporteur. Elle interrogeait ForceLog, qui ne garde plus la
+   * marchandise : l'ecran ne proposait que les trois references qu'il
+   * lui restait, sur douze produits en vente.
+   *
+   * La quantite n'ecarte rien non plus. Un stock a zero est souvent un
+   * inventaire en retard sur la realite, et refuser la commande fait
+   * perdre une vente que l'entrepot aurait honoree. Le chiffre reste
+   * affiche : c'est une information, pas une barriere.
+   */
   async function selectStockParcel() {
     setParcelType("stock");
     if (stockItems.length > 0 || stockLoading) return;
@@ -168,10 +180,40 @@ export default function CreateCommandeModal({
     setStockLoading(true);
     setStockError(null);
     try {
-      const res = await fetch("/api/forcelog/stock");
+      const res = await fetch("/api/products");
       const data = await res.json();
-      if (data.error) setStockError(data.error);
-      else setStockItems(data.items ?? []);
+      if (data.error) {
+        setStockError(data.error);
+      } else {
+        const produits = (data.products ?? []) as {
+          ref: string;
+          name: string;
+          productName?: string;
+          barcode?: string;
+          forcelogRef?: string;
+          quantity?: number;
+          image?: string;
+          priceSale?: number;
+          status?: string;
+        }[];
+        setStockItems(
+          produits
+            .filter((p) => p.status !== "Archive")
+            .map((p) => ({
+              // Le code article du transporteur quand il existe : c'est
+              // lui que la commande retient, et c'est par lui que
+              // l'expedition retrouve le produit et son SKU Speedaf.
+              ref: p.forcelogRef || p.ref,
+              name: p.name,
+              productName: p.productName ?? p.name,
+              barcode: p.barcode ?? null,
+              quantity: p.quantity ?? 0,
+              image: p.image ?? null,
+              price: p.priceSale ?? null,
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name, "fr"))
+        );
+      }
     } catch {
       setStockError("Impossible de joindre le serveur.");
     } finally {
@@ -288,7 +330,7 @@ export default function CreateCommandeModal({
     }
     if (parcelType === "stock" && selectedStock.length === 0) {
       setError(
-        "Choisissez au moins une reference et sa quantite dans le stock ForceLog."
+        "Choisissez au moins une reference et sa quantite dans le stock."
       );
       return;
     }
@@ -310,7 +352,8 @@ export default function CreateCommandeModal({
               : (selectedProducts[0]?.name.slice(0, 4).toUpperCase() ?? ""),
           itemCount: champs.itemCount || undefined,
           parcelType: champs.parcelType,
-          // Format attendu par ForceLog pour prelever dans son depot.
+          // Format "REF:quantite", lu a l'expedition par les deux
+          // transporteurs pour prelever dans leur depot.
           stockItems: champs.stockItems ?? undefined,
           amount: `${total.replace(/[^\d.]/g, "") || "0"} MAD`,
           ville: ville || undefined,
@@ -574,7 +617,7 @@ export default function CreateCommandeModal({
                     Colis de stock
                   </span>
                   <span className="block text-[11.5px] text-gray-500">
-                    Marchandise chez ForceLog
+                    Marchandise chez le transporteur
                   </span>
                 </span>
               </button>
@@ -588,7 +631,7 @@ export default function CreateCommandeModal({
 
             {parcelType === "stock" && selectedStock.length === 0 && (
               <div className="mb-3 rounded-lg border border-dashed border-gray-200 px-3 py-2.5 text-center text-[12.5px] text-gray-400">
-                Aucune reference selectionnee dans le stock ForceLog
+                Aucune reference selectionnee dans le stock
               </div>
             )}
 
@@ -656,7 +699,7 @@ export default function CreateCommandeModal({
                           <button
                             type="button"
                             onClick={() =>
-                              changeStockQuantity(ref, 1, item?.quantity)
+                              changeStockQuantity(ref, 1)
                             }
                             title="Ajouter une unite"
                             className="rounded p-0.5 text-gray-500 hover:bg-gray-100"
@@ -687,7 +730,7 @@ export default function CreateCommandeModal({
                 onChange={(e) => setProductQuery(e.target.value)}
                 placeholder={
                   parcelType === "stock"
-                    ? "Rechercher dans le stock ForceLog"
+                    ? "Rechercher dans le stock"
                     : "Rechercher des produits"
                 }
                 className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-[13px] text-gray-800 placeholder:text-gray-400 focus:border-blue-400 focus:outline-none"
@@ -699,7 +742,7 @@ export default function CreateCommandeModal({
                 {stockLoading && (
                   <p className="flex items-center justify-center gap-2 py-4 text-[12.5px] text-gray-400">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Chargement du stock ForceLog...
+                    Chargement du catalogue...
                   </p>
                 )}
                 {stockError && (
@@ -710,7 +753,7 @@ export default function CreateCommandeModal({
                 )}
                 {!stockLoading && !stockError && visibleStock.length === 0 && (
                   <p className="py-4 text-center text-[12.5px] text-gray-400">
-                    Aucune reference disponible.
+                    Aucun produit au catalogue.
                   </p>
                 )}
                 {visibleStock.map((item) => {
@@ -757,25 +800,30 @@ export default function CreateCommandeModal({
                           {item.name}
                         </p>
                         <p className="truncate font-mono text-[11.5px] text-gray-500">
-                          {item.ref} &middot; {item.quantity} dispo
+                          {item.ref} &middot;{" "}
+                          {/*
+                            Le stock renseigne, sans empecher la saisie :
+                            un inventaire en retard ne doit pas faire
+                            perdre une vente que l'entrepot honorera.
+                          */}
+                          <span
+                            className={item.quantity > 0 ? "" : "text-amber-600"}
+                          >
+                            {item.quantity > 0
+                              ? `${item.quantity} dispo`
+                              : "stock a 0"}
+                          </span>
                           {` · ${PRIX_UNITAIRE_MANUEL} MAD`}
                         </p>
                       </div>
                       <input
                         type="number"
                         min={0}
-                        max={item.quantity}
                         value={chosen || ""}
                         placeholder="0"
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) =>
-                          setStockQuantity(
-                            item.ref,
-                            Math.min(
-                              Number(e.target.value) || 0,
-                              item.quantity
-                            )
-                          )
+                          setStockQuantity(item.ref, Number(e.target.value) || 0)
                         }
                         className="w-14 shrink-0 rounded-md border border-gray-200 px-2 py-1 text-center font-mono text-[12.5px] text-gray-800 focus:border-blue-400 focus:outline-none"
                       />
@@ -790,7 +838,7 @@ export default function CreateCommandeModal({
                         title="Ajouter au panier"
                         onClick={(e) => {
                           e.stopPropagation();
-                          changeStockQuantity(item.ref, 1, item.quantity);
+                          changeStockQuantity(item.ref, 1);
                         }}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 hover:border-gray-900 hover:bg-gray-900 hover:text-white"
                       >
