@@ -130,7 +130,7 @@ export async function getFollowUps(
       const requete = supabase.from("leads").select<string, Row>(CHAMPS);
       return pourAgent === null
         ? requete
-        : requete.eq("assigned_to", pourAgent);
+        : requete.in("assigned_to", pourAgent);
     }),
     supabase
       .from("products")

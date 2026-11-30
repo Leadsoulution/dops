@@ -145,7 +145,7 @@ export async function getPaymentReport(
         .eq("delivery_status_code", DELIVERED);
       return pourAgent === null
         ? requete
-        : requete.eq("assigned_to", pourAgent);
+        : requete.in("assigned_to", pourAgent);
     }),
     supabase.from("profiles").select("id,name,role"),
     supabase

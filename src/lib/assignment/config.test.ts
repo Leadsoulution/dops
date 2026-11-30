@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agentPourCommande,
+  groupeDe,
   reglageRenomme,
   CONFIG_PAR_DEFAUT,
   couvreLeJour,
@@ -275,5 +276,68 @@ describe("reglageRenomme", () => {
     expect(reglageRenomme(complet, "amine", "amine")).toBe(complet);
     expect(reglageRenomme(complet, "", "Mariam")).toBe(complet);
     expect(reglageRenomme(complet, "amine", "  ")).toBe(complet);
+  });
+});
+
+/**
+ * Qui voit quoi.
+ *
+ * La cloison separe par groupe de travail, pas personne par personne :
+ * deux agentes sur la meme periode se relaient sur les memes clients,
+ * et deux files etanches auraient fait rappeler les uns deux fois et
+ * les autres jamais.
+ */
+describe("groupeDe", () => {
+  const equipe = config({
+    mode: "Par date",
+    reglesDate: [
+      {
+        id: "1",
+        du: "2026-01-01",
+        au: "2026-11-29",
+        agents: ["Centrecall", "Agent Ai", "Ghizlan", "Sanaa"],
+      },
+      { id: "2", du: "2026-11-30", au: "", agents: ["Agent Ai", "Mariam"] },
+    ],
+  });
+
+  it("donne a une agente la vue de sa periode", () => {
+    expect(groupeDe(equipe, "Ghizlan")?.sort()).toEqual([
+      "Agent Ai",
+      "Centrecall",
+      "Ghizlan",
+      "Sanaa",
+    ]);
+  });
+
+  it("tient Mariam a l'ecart des commandes d'avant", () => {
+    expect(groupeDe(equipe, "Mariam")?.sort()).toEqual(["Agent Ai", "Mariam"]);
+  });
+
+  it("reunit les deux periodes pour qui travaille sur les deux", () => {
+    expect(groupeDe(equipe, "Agent Ai")?.sort()).toEqual([
+      "Agent Ai",
+      "Centrecall",
+      "Ghizlan",
+      "Mariam",
+      "Sanaa",
+    ]);
+  });
+
+  it("ouvre tout a un compte designe", () => {
+    const avecVue = config({ ...equipe, voientTout: ["Agent Ai"] });
+    expect(groupeDe(avecVue, "Agent Ai")).toBeNull();
+    expect(groupeDe(avecVue, "Ghizlan")).not.toBeNull();
+  });
+
+  it("laisse a elle-meme une agente qu'aucune regle ne nomme", () => {
+    expect(groupeDe(equipe, "Inconnue")).toEqual(["Inconnue"]);
+  });
+
+  it("ne groupe pas hors du mode date", () => {
+    // Les regles des autres modes dorment : s'en servir ferait voir a
+    // une agente les commandes d'un groupe auquel elle n'appartient pas.
+    const parts = config({ ...equipe, mode: "Par pourcentage" });
+    expect(groupeDe(parts, "Ghizlan")).toEqual(["Ghizlan"]);
   });
 });

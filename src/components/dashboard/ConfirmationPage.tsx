@@ -599,6 +599,39 @@ export default function ConfirmationPage() {
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="text-[13px] font-semibold text-gray-800">
+              Agents qui voient toutes les commandes
+            </p>
+            <p className="mb-3 text-[12px] text-gray-500">
+              Les agents coches lisent l&apos;ensemble des commandes, comme un
+              administrateur. Les autres ne voient que celles des periodes ou
+              ils travaillent, et celles de leurs collegues sur ces periodes.
+            </p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+              {agentNames.map((name) => (
+                <label
+                  key={name}
+                  className="flex items-center gap-2 text-[12.5px] text-gray-700"
+                >
+                  <input
+                    type="checkbox"
+                    checked={config.voientTout.includes(name)}
+                    onChange={() =>
+                      maj({
+                        voientTout: config.voientTout.includes(name)
+                          ? config.voientTout.filter((n) => n !== name)
+                          : [...config.voientTout, name],
+                      })
+                    }
+                    className="h-3.5 w-3.5 rounded border-gray-300"
+                  />
+                  <span className="truncate">{name}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
             <Toggle
               checked={config.dedup}
               onChange={() => maj({ dedup: !config.dedup })}

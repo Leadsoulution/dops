@@ -1,13 +1,22 @@
 import "server-only";
 import { getSessionProfile } from "./auth";
+import { getConfigAssignationCachee } from "./assignation";
+import { groupeDe } from "@/lib/assignment/config";
 
 /**
  * Ce qu'une personne a le droit de voir des commandes.
  *
- * Une agente de confirmation ne voit que les commandes qui lui sont
- * affectees : deux agentes qui travaillent le meme fichier s'appellent
- * les memes clients, et la premiere qui raccroche fait perdre son
- * temps a l'autre. Un administrateur voit tout.
+ * La cloison ne separe pas les agentes une a une mais **par groupe de
+ * travail** : celles qui se partagent une meme periode se partagent
+ * aussi la vue. Deux agentes sur le meme mois doivent pouvoir se
+ * relayer — l'une prend le rappel de midi, l'autre celui du soir — et
+ * une separation stricte en aurait fait deux files etanches.
+ *
+ * Ce qui compte n'est donc pas "a qui la commande est attribuee" mais
+ * "cette agente travaille-t-elle sur cette periode". Les commandes de
+ * novembre sont lisibles par les quatre agentes de novembre ; celles
+ * de decembre, par la seule equipe de decembre. Un administrateur
+ * voit tout, et les comptes designes comme tels aussi.
  *
  * La regle est appliquee **cote serveur**, dans la requete elle-meme.
  * Filtrer a l'affichage ne protege de rien : la liste complete serait
@@ -19,7 +28,7 @@ import { getSessionProfile } from "./auth";
  * synchronisation des transporteurs, miroir de la feuille — qui
  * travaillent sur toutes les commandes et n'ont pas de session.
  */
-export type Portee = string | null;
+export type Portee = string[] | null;
 
 /**
  * La cloison est-elle en service ?
@@ -40,7 +49,14 @@ export async function porteeCourante(): Promise<Portee> {
   if (!CLOISON_ACTIVE) return null;
   const profile = await getSessionProfile().catch(() => null);
   if (!profile) return null;
-  return profile.role === "Admin" ? null : profile.name;
+  if (profile.role === "Admin") return null;
+
+  // Le reglage d'attribution dit qui travaille avec qui. Illisible, on
+  // se rabat sur la personne seule : mieux vaut une liste trop courte
+  // qu'une cloison grande ouverte.
+  const config = await getConfigAssignationCachee().catch(() => null);
+  if (!config) return [profile.name];
+  return groupeDe(config, profile.name);
 }
 
 /**
@@ -55,5 +71,5 @@ export function dansLaPortee(
   portee: Portee
 ): boolean {
   if (portee === null) return true;
-  return (lead.assignedTo ?? "") === portee;
+  return portee.includes((lead.assignedTo ?? "").trim());
 }

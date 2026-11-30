@@ -65,6 +65,16 @@ export type ConfigAssignation = {
   autoReassign: boolean;
   dedup: boolean;
   exclus: string[];
+  /**
+   * Les comptes qui voient toutes les commandes, comme un
+   * administrateur.
+   *
+   * Une agente qui releve l'ensemble — un robot de suivi, une
+   * superviseuse — n'entre dans aucun groupe en particulier et doit
+   * pourtant tout lire. Le dire ici le rend visible et modifiable,
+   * plutot que grave dans le code.
+   */
+  voientTout: string[];
   retourEnFile: number;
   tentatives: number;
   transfert: number;
@@ -90,6 +100,7 @@ export const CONFIG_PAR_DEFAUT: ConfigAssignation = {
   autoReassign: true,
   dedup: true,
   exclus: [],
+  voientTout: [],
   retourEnFile: 90,
   tentatives: 3,
   transfert: 18,
@@ -251,6 +262,40 @@ export function reglageRenomme(
   };
 }
 
+/**
+ * Les collegues dont une agente voit les commandes, elle comprise.
+ *
+ * La cloison ne separe pas les personnes une a une mais par groupe de
+ * travail : celles qui se partagent une meme periode se partagent
+ * aussi la vue. Deux agentes sur le meme mois doivent pouvoir se
+ * relayer — l'une prend le rappel de midi, l'autre celui du soir — et
+ * une separation stricte en aurait fait deux files etanches.
+ *
+ * Rend `null` quand la personne voit tout.
+ */
+export function groupeDe(
+  config: ConfigAssignation,
+  agent: string
+): string[] | null {
+  const nom = agent.trim();
+  if (!nom) return null;
+  if (config.voientTout.some((n) => n.trim() === nom)) return null;
+
+  const groupe = new Set<string>([nom]);
+
+  // Seules les regles du mode actif comptent : celles des autres modes
+  // dorment, et feraient voir a une agente les commandes d'un groupe
+  // auquel elle n'appartient pas aujourd'hui.
+  if (config.mode === "Par date") {
+    for (const regle of config.reglesDate) {
+      const noms = regle.agents.map((a) => a.trim()).filter(Boolean);
+      if (noms.includes(nom)) noms.forEach((n) => groupe.add(n));
+    }
+  }
+
+  return [...groupe];
+}
+
 function texte(valeur: unknown): string {
   return typeof valeur === "string" ? valeur.trim().slice(0, 200) : "";
 }
@@ -324,9 +369,8 @@ export function normaliserConfig(brut: unknown): ConfigAssignation {
     }
   }
 
-  const exclus = Array.isArray(o.exclus)
-    ? o.exclus.map(texte).filter(Boolean)
-    : [];
+  const liste = (valeur: unknown) =>
+    Array.isArray(valeur) ? [...new Set(valeur.map(texte).filter(Boolean))] : [];
 
   return {
     mode,
@@ -338,7 +382,8 @@ export function normaliserConfig(brut: unknown): ConfigAssignation {
     autoAssign: booleen(o.autoAssign, CONFIG_PAR_DEFAUT.autoAssign),
     autoReassign: booleen(o.autoReassign, CONFIG_PAR_DEFAUT.autoReassign),
     dedup: booleen(o.dedup, CONFIG_PAR_DEFAUT.dedup),
-    exclus,
+    exclus: liste(o.exclus),
+    voientTout: liste(o.voientTout),
     retourEnFile: nombre(o.retourEnFile, CONFIG_PAR_DEFAUT.retourEnFile),
     tentatives: nombre(o.tentatives, CONFIG_PAR_DEFAUT.tentatives),
     transfert: nombre(o.transfert, CONFIG_PAR_DEFAUT.transfert),

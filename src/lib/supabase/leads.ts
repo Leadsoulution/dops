@@ -194,7 +194,7 @@ export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
       .select(COLUMNS)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true });
-    return pourAgent === null ? requete : requete.eq("assigned_to", pourAgent);
+    return pourAgent === null ? requete : requete.in("assigned_to", pourAgent);
   });
 
   /*
@@ -251,7 +251,7 @@ export async function listLeadApercus(
       .select("id,status,delivery_status,payment_status,tracking_number,assigned_to")
       .order("created_at", { ascending: false })
       .order("id", { ascending: true });
-    return pourAgent === null ? requete : requete.eq("assigned_to", pourAgent);
+    return pourAgent === null ? requete : requete.in("assigned_to", pourAgent);
   });
 
   return data.map((r) => ({

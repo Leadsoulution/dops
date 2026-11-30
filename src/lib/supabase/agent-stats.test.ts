@@ -62,13 +62,13 @@ function stubTables(profiles: Profile[], leads: Lead[], events: Event[]) {
     }
 
     if (table === "leads") {
-      // `.eq("assigned_to", ...)` n'arrive que sous cloison : sans
+      // `.in("assigned_to", ...)` n'arrive que sous cloison : sans
       // elle, la lecture part directement en tranches.
       return {
         select: () => ({
           ...sliceable(leads),
-          eq: (_col: string, valeur: string) =>
-            sliceable(leads.filter((l) => (l.assigned_to ?? "") === valeur)),
+          in: (_col: string, noms: string[]) =>
+            sliceable(leads.filter((l) => noms.includes(l.assigned_to ?? ""))),
         }),
       };
     }
@@ -523,24 +523,30 @@ describe("getAgentStats sous cloison", () => {
     );
   }
 
-  it("ne montre a une agente que sa propre fiche", async () => {
+  it("ne montre que les fiches du groupe", async () => {
     deuxAgentes();
-    const { agents } = await getAgentStats(undefined, undefined, "Alice");
+    const { agents } = await getAgentStats(undefined, undefined, ["Alice"]);
     expect(agents.map((a) => a.name)).toEqual(["Alice"]);
   });
 
-  it("ne compte que ses commandes dans le total d'equipe", async () => {
+  it("montre les deux fiches a qui travaille avec les deux", async () => {
     deuxAgentes();
-    const { team } = await getAgentStats(undefined, undefined, "Alice");
+    const { agents } = await getAgentStats(undefined, undefined, ["Alice", "Bob"]);
+    expect(agents.map((a) => a.name).sort()).toEqual(["Alice", "Bob"]);
+  });
+
+  it("ne compte que les commandes du groupe dans le total", async () => {
+    deuxAgentes();
+    const { team } = await getAgentStats(undefined, undefined, ["Alice"]);
     expect(team.treated).toBe(1);
     expect(team.confirmed).toBe(1);
   });
 
-  it("calcule le taux de livraison sur ses seules commandes", async () => {
+  it("calcule le taux de livraison sur les seules commandes du groupe", async () => {
     deuxAgentes();
     // Celle d'Alice est livree, celle de Bob est retournee : sans
     // cloison le taux tomberait a 50%.
-    const { delivery } = await getAgentStats(undefined, undefined, "Alice");
+    const { delivery } = await getAgentStats(undefined, undefined, ["Alice"]);
     expect(delivery.delivered).toBe(1);
     expect(delivery.returned).toBe(0);
     expect(delivery.rate).toBe(100);

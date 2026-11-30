@@ -41,8 +41,8 @@ export async function GET() {
     const toutes = compte();
     const acceptees = compte().in("status", CONFIRMED);
     const [total, confirmees] = await Promise.all([
-      portee === null ? toutes : toutes.eq("assigned_to", portee),
-      portee === null ? acceptees : acceptees.eq("assigned_to", portee),
+      portee === null ? toutes : toutes.in("assigned_to", portee),
+      portee === null ? acceptees : acceptees.in("assigned_to", portee),
     ]);
 
     if (total.error) throw new Error(total.error.message);

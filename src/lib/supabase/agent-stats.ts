@@ -267,7 +267,7 @@ export async function getAgentStats(
         );
       return pourAgent === null
         ? requete
-        : requete.eq("assigned_to", pourAgent);
+        : requete.in("assigned_to", pourAgent);
     }),
     supabase.from("products").select("name,image").not("image", "is", null),
   ]);
@@ -347,7 +347,7 @@ export async function getAgentStats(
   const agentsAffiches =
     pourAgent === null
       ? agentProfiles
-      : agentProfiles.filter((p) => p.name === pourAgent);
+      : agentProfiles.filter((p) => pourAgent.includes(p.name));
 
   const agents: AgentStats[] = agentsAffiches.map((profile) => {
     const own = byActor.get(profile.id) ?? [];
