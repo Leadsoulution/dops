@@ -65,8 +65,11 @@ function isRejectedSession(error: { status?: number }): boolean {
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  // Alias volontaire : lu a l'execution et non fige au build. Voir
+  // la note dans `server.ts`.
+  const env = process.env;
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   // Sans configuration Supabase il n'y a pas d'authentification possible :
   // laisser passer plutot que de verrouiller toute l'application.
   if (!url || !key) return response;

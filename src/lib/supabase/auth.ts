@@ -11,8 +11,11 @@ import { getSupabaseServerClient } from "./server";
  * composants serveur et aux route handlers, ou `cookies()` existe.
  */
 export async function getSupabaseAuthClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  // Alias volontaire : lu a l'execution et non fige au build. Voir
+  // la note dans `server.ts`.
+  const env = process.env;
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
     throw new Error(
       "Supabase non configure : NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY sont requis."
