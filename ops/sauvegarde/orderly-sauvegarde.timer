@@ -1,0 +1,14 @@
+[Unit]
+Description=Sauvegarde quotidienne de la base Orderly
+
+[Timer]
+# 3h30 heure du serveur : la boutique ne prend presque pas de commandes
+# a cette heure-la.
+OnCalendar=*-*-* 03:30:00
+# Pour ne pas taper Supabase a la seconde pile.
+RandomizedDelaySec=15m
+# Si le VPS etait eteint a l'heure dite, rattrape au demarrage.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

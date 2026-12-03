@@ -45,3 +45,8 @@ next-env.d.ts
 
 # Identifiants du projet Supabase de remplacement, le temps de la migration.
 .env.nouveau
+
+# Sauvegardes de la base : elles vivent sur le VPS, jamais dans le depot.
+# Seuls les scripts de ops/sauvegarde/ sont versionnes.
+*.dump
+ops/sauvegarde/sauvegarde.env

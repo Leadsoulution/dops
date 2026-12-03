@@ -1,0 +1,16 @@
+[Unit]
+Description=Sauvegarde de la base Orderly vers ce serveur
+Documentation=file:///opt/orderly-sauvegarde/LISEZMOI.md
+# La sauvegarde parle a Supabase : attendre que le reseau soit vraiment la.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/orderly-sauvegarde/sauvegarder.sh
+# Le VPS fait tourner des agents IA : la sauvegarde leur laisse la main.
+Nice=10
+IOSchedulingClass=idle
+# Un dump de 26 Mo prend quelques secondes ; au-dela de 30 minutes
+# quelque chose est bloque.
+TimeoutStartSec=30min

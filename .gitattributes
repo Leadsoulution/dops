@@ -1,0 +1,4 @@
+# Les scripts de sauvegarde tournent sur un VPS Linux. Sans cette
+# regle, git les convertit en CRLF dans la copie de travail Windows,
+# et Linux repond alors "bad interpreter: /usr/bin/env bash^M".
+ops/sauvegarde/** text eol=lf
