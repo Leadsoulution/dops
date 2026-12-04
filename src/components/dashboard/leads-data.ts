@@ -126,6 +126,29 @@ export type Lead = {
    */
   customerNote?: string;
   /**
+   * Suivi de livraison : ce que le client a repondu quand un agent l'a
+   * rappele apres un echec de livraison.
+   *
+   * Porte par la commande, donc partage par toute l'equipe : c'est le
+   * but meme du suivi, qu'un seul agent appelle chaque client au lieu
+   * que chacun refasse le meme appel.
+   *
+   * `null` efface la reponse, `undefined` signifie "ne touche pas a ce
+   * champ" : la distinction permet de revenir en arriere apres un clic
+   * de travers, sans que chaque autre modification remette la couleur.
+   */
+  followupInterest?: "interesse" | "pas_interesse" | null;
+  /**
+   * Agent ou administrateur qui a pose la reponse ci-dessus. `null`
+   * l'efface, en meme temps que la reponse : sans reponse, il n'y a
+   * personne a crediter.
+   */
+  followupBy?: string | null;
+  /** Quand la reponse a ete posee, en ISO. `null` l'efface. */
+  followupAt?: string | null;
+  /** Ce que le client a dit pendant cet appel de suivi. */
+  followupNote?: string;
+  /**
    * Date de remise en stock de la marchandise d'un colis retourne.
    * Absente tant que le retour n'a pas ete reintegre : le
    * transporteur ne le signale nulle part.

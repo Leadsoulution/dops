@@ -8,6 +8,7 @@ import {
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { recordLeadChanges } from "@/lib/supabase/lead-events";
+import { horodaterSuivi } from "@/lib/suivi-livraison";
 import { AUTO_DISPATCH_STATUS, shouldDispatch } from "@/lib/forcelog/dispatch";
 import { dispatchLead } from "@/lib/carriers/dispatch";
 import { dansLaPortee, porteeCourante } from "@/lib/supabase/portee";
@@ -57,7 +58,9 @@ export async function PATCH(
       );
     }
 
-    let lead = await updateLead(id, changes);
+    // Comme pour la route groupee : le nom de qui pose la reponse de
+    // suivi vient de la session, pas du navigateur.
+    let lead = await updateLead(id, horodaterSuivi(changes, actor.name));
     if (avant) await recordLeadChanges(avant, lead, actor);
 
     /*

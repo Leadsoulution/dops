@@ -2,6 +2,7 @@ import "server-only";
 import { getSupabaseServerClient } from "./server";
 import type { Lead } from "@/components/dashboard/leads-data";
 import { emit } from "@/lib/webhooks/send";
+import { SUIVI, type ReponseSuivi } from "@/lib/suivi-livraison";
 
 /**
  * Journal des modifications.
@@ -12,7 +13,16 @@ import { emit } from "@/lib/webhooks/send";
  * horodatages techniques.
  */
 
-const TRACKED: { key: keyof Lead; label: string }[] = [
+/**
+ * `format` traduit la valeur brute pour le journal. Sans lui, le suivi
+ * de livraison s'y lirait "pas_interesse" — le code stocke en base,
+ * pas le mot que l'equipe emploie.
+ */
+const TRACKED: {
+  key: keyof Lead;
+  label: string;
+  format?: (valeur: string) => string;
+}[] = [
   { key: "status", label: "Statut de confirmation" },
   { key: "assignedTo", label: "Assigne a" },
   { key: "deliveryStatus", label: "Statut livraison" },
@@ -24,9 +34,23 @@ const TRACKED: { key: keyof Lead; label: string }[] = [
   { key: "ville", label: "Ville" },
   { key: "adresse", label: "Adresse" },
   { key: "customerNote", label: "Note du client" },
+  {
+    key: "followupInterest",
+    label: "Suivi de livraison",
+    format: (v) => SUIVI[v as ReponseSuivi]?.libelle ?? v,
+  },
+  { key: "followupNote", label: "Note du suivi" },
   { key: "amount", label: "Montant" },
   { key: "productName", label: "Produit" },
 ];
+
+/** La valeur telle qu'elle doit se lire dans le journal. */
+function ecrire(
+  champ: (typeof TRACKED)[number],
+  valeur: string
+): string {
+  return champ.format ? champ.format(valeur) : valeur;
+}
 
 export type LeadEvent = {
   id: string;
@@ -60,8 +84,8 @@ export async function recordLeadChanges(
     actor_name: actor.name,
     actor_id: actor.id ?? null,
     field: f.label,
-    old_value: before[f.key] ? String(before[f.key]) : null,
-    new_value: after[f.key] ? String(after[f.key]) : null,
+    old_value: before[f.key] ? ecrire(f, String(before[f.key])) : null,
+    new_value: after[f.key] ? ecrire(f, String(after[f.key])) : null,
   }));
 
   if (rows.length === 0) return;

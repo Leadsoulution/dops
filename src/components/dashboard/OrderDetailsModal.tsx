@@ -46,6 +46,8 @@ import { whatsappAppChat, whatsappNumber } from "@/lib/whatsapp";
 import { openWhatsapp } from "@/lib/open-outside";
 import { trackingUrl } from "@/lib/forcelog/tracking-steps";
 import CallOutcomePanel from "./CallOutcomePanel";
+import DeliveryFollowUpPanel from "./DeliveryFollowUpPanel";
+import type { ReponseSuivi } from "@/lib/suivi-livraison";
 
 const tabs = [
   "Historique des statuts",
@@ -60,6 +62,8 @@ export default function OrderDetailsModal({
   onEdit,
   onStatusChange,
   onNoteChange,
+  onFollowUpChange,
+  onFollowUpNoteChange,
   onDelete,
 }: {
   lead: Lead;
@@ -67,6 +71,13 @@ export default function OrderDetailsModal({
   onEdit: () => void;
   onStatusChange: (status: LeadStatus) => Promise<void> | void;
   onNoteChange?: (note: string) => Promise<void> | void;
+  /**
+   * Suivi de livraison. Absentes, le panneau s'affiche en lecture
+   * seule plutot que de disparaitre : savoir qui a deja appele
+   * reste utile meme sans le droit de repondre.
+   */
+  onFollowUpChange?: (reponse: ReponseSuivi | null) => Promise<void> | void;
+  onFollowUpNoteChange?: (note: string) => Promise<void> | void;
   /** Absente pour qui n'a pas le droit de supprimer. */
   onDelete?: () => void;
 }) {
@@ -445,6 +456,12 @@ export default function OrderDetailsModal({
               </div>
             </div>
           </div>
+
+          <DeliveryFollowUpPanel
+            lead={lead}
+            onFollowUpChange={onFollowUpChange}
+            onFollowUpNoteChange={onFollowUpNoteChange}
+          />
 
           <div>
             <div className="grid grid-cols-2 gap-2 border-b border-gray-100 pb-2 sm:flex sm:items-center sm:gap-4 sm:gap-y-0 sm:pb-0">

@@ -76,6 +76,7 @@ import { currentProfile } from "@/lib/session";
 import RowActionsMenu from "./RowActionsMenu";
 import CreateCommandeModal, { generateReference } from "./CreateCommandeModal";
 import OrderDetailsModal from "./OrderDetailsModal";
+import { fondSuivi } from "@/lib/suivi-livraison";
 import EditOrderModal from "./EditOrderModal";
 import ChangeStatusModal from "./ChangeStatusModal";
 import AssignModal from "./AssignModal";
@@ -1522,6 +1523,14 @@ export default function LeadsCommandesPage() {
                 <tr
                   key={lead.id}
                   onClick={() => setModal({ type: "details", lead })}
+                  /*
+                    La couleur du suivi de livraison passe par le style
+                    en ligne et non par une classe : la ligne porte
+                    `hover:bg-gray-50/60`, qu'une classe de fond
+                    perdrait au survol. Sans reponse de suivi, la
+                    valeur est `undefined` et le survol reprend la main.
+                  */
+                  style={{ backgroundColor: fondSuivi(lead) }}
                   className="cursor-pointer border-b border-gray-50 text-[13px] text-gray-700 last:border-0 hover:bg-gray-50/60"
                 >
                   <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>
@@ -1824,6 +1833,7 @@ export default function LeadsCommandesPage() {
           return (
             <div
               key={lead.id}
+              style={{ backgroundColor: fondSuivi(lead) }}
               className="rounded-xl border-2 border-sky-400 bg-white p-3.5 shadow-sm"
             >
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -2105,6 +2115,12 @@ export default function LeadsCommandesPage() {
           }}
           onNoteChange={async (customerNote) => {
             await persistChanges([modal.lead.id], { customerNote });
+          }}
+          onFollowUpChange={async (followupInterest) => {
+            await persistChanges([modal.lead.id], { followupInterest });
+          }}
+          onFollowUpNoteChange={async (followupNote) => {
+            await persistChanges([modal.lead.id], { followupNote });
           }}
           onDelete={
             isAdmin

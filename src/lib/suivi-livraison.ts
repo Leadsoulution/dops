@@ -1,0 +1,80 @@
+import type { Lead } from "@/components/dashboard/leads-data";
+
+/**
+ * Suivi de livraison : la reponse du client rappele apres un echec.
+ *
+ * Les deux couleurs sont celles demandees, a la valeur exacte. Elles
+ * sont posees en style en ligne et non par une classe Tailwind : la
+ * ligne du tableau porte deja `hover:bg-gray-50/60`, et une classe de
+ * fond perdrait contre le survol. Un style en ligne gagne contre toute
+ * classe, survol compris, donc la couleur tient quand la souris passe.
+ *
+ * Elles vivent ici plutot que dans chaque ecran parce que la liste les
+ * utilise deux fois — tableau sur ordinateur, carte sur telephone — et
+ * que deux copies finiraient par diverger.
+ */
+export type ReponseSuivi = "interesse" | "pas_interesse";
+
+export const SUIVI: Record<
+  ReponseSuivi,
+  { libelle: string; fond: string; bouton: string }
+> = {
+  interesse: {
+    libelle: "Interesse",
+    fond: "#B0F2B6",
+    bouton: "#4BBF57",
+  },
+  pas_interesse: {
+    libelle: "Pas interesse",
+    // Rouge capucine.
+    fond: "#FF5E4D",
+    bouton: "#E8442F",
+  },
+};
+
+export const REPONSES_SUIVI = Object.keys(SUIVI) as ReponseSuivi[];
+
+/** La reponse posee sur cette commande, ou rien si personne n'a appele. */
+export function reponseSuivi(lead: Pick<Lead, "followupInterest">) {
+  const valeur = lead.followupInterest;
+  if (valeur === "interesse" || valeur === "pas_interesse") return valeur;
+  // Une valeur inattendue venue de la base ne colore rien plutot que
+  // de faire planter la liste entiere.
+  return null;
+}
+
+/**
+ * La couleur de fond de la ligne, ou `undefined` pour la laisser
+ * blanche. A passer telle quelle a l'attribut `style`.
+ */
+export function fondSuivi(
+  lead: Pick<Lead, "followupInterest">
+): string | undefined {
+  const reponse = reponseSuivi(lead);
+  return reponse ? SUIVI[reponse].fond : undefined;
+}
+
+/**
+ * Complete un changement de reponse avec son auteur et son heure.
+ *
+ * L'auteur vient du serveur et jamais du navigateur : c'est sur lui
+ * que l'equipe s'appuie pour savoir qui a deja appele, et un nom
+ * envoye par le client serait un nom que n'importe qui peut choisir.
+ *
+ * Effacer la reponse efface aussi l'auteur et l'heure — sans reponse
+ * il n'y a personne a crediter — mais garde la note : ce que le client
+ * a dit reste vrai meme si l'agent s'est trompe de bouton.
+ */
+export function horodaterSuivi<T extends Record<string, unknown>>(
+  changes: T,
+  auteur: string,
+  maintenant: Date = new Date()
+): T {
+  if (!("followupInterest" in changes)) return changes;
+  const pose = changes.followupInterest != null;
+  return {
+    ...changes,
+    followupBy: pose ? auteur : null,
+    followupAt: pose ? maintenant.toISOString() : null,
+  };
+}

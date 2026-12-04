@@ -4,6 +4,7 @@ import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { porteeCourante } from "@/lib/supabase/portee";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { recordLeadChanges } from "@/lib/supabase/lead-events";
+import { horodaterSuivi } from "@/lib/suivi-livraison";
 import { shouldDispatch } from "@/lib/forcelog/dispatch";
 import { dispatchLead } from "@/lib/carriers/dispatch";
 
@@ -80,7 +81,10 @@ export async function PATCH(request: NextRequest) {
   try {
     // L'etat d'avant, pour ne journaliser que ce qui change reellement.
     const before = new Map((await listLeads()).map((l) => [l.id, l]));
-    const updated = await updateLeads(ids, changes);
+    // L'auteur du suivi est pris sur la session, jamais dans le
+    // corps de la requete : c'est sur ce nom que l'equipe s'appuie
+    // pour savoir qui a deja appele le client.
+    const updated = await updateLeads(ids, horodaterSuivi(changes, actor.name));
     await Promise.all(
       updated.map(async (lead) => {
         const avant = before.get(lead.id);

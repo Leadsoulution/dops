@@ -55,6 +55,10 @@ type LeadRow = {
   stock_items: string | null;
   carrier: string | null;
   customer_note: string | null;
+  followup_interest: string | null;
+  followup_by: string | null;
+  followup_at: string | null;
+  followup_note: string | null;
   restocked_at: string | null;
   woo_order_id: number | null;
   woo_store: string | null;
@@ -99,6 +103,11 @@ function toLead(row: LeadRow, campagnes?: Map<string, string>): Lead {
     stockItems: row.stock_items ?? undefined,
     carrier: row.carrier ?? undefined,
     customerNote: row.customer_note ?? undefined,
+    followupInterest:
+      (row.followup_interest as Lead["followupInterest"]) ?? undefined,
+    followupBy: row.followup_by ?? undefined,
+    followupAt: row.followup_at ?? undefined,
+    followupNote: row.followup_note ?? undefined,
     restockedAt: row.restocked_at ?? undefined,
     wooOrderId: row.woo_order_id ?? undefined,
     wooStore: row.woo_store ?? undefined,
@@ -155,6 +164,14 @@ export function toRow(lead: Partial<Lead>): Partial<LeadRow> {
   if (lead.carrier !== undefined) row.carrier = lead.carrier || null;
   if (lead.customerNote !== undefined)
     row.customer_note = lead.customerNote || null;
+  if (lead.followupInterest !== undefined)
+    row.followup_interest = lead.followupInterest ?? null;
+  if (lead.followupBy !== undefined)
+    row.followup_by = lead.followupBy || null;
+  if (lead.followupAt !== undefined)
+    row.followup_at = lead.followupAt || null;
+  if (lead.followupNote !== undefined)
+    row.followup_note = lead.followupNote || null;
   if (lead.restockedAt !== undefined)
     row.restocked_at = lead.restockedAt || null;
   if (lead.wooOrderId !== undefined) row.woo_order_id = lead.wooOrderId ?? null;
@@ -167,7 +184,7 @@ export function toRow(lead: Partial<Lead>): Partial<LeadRow> {
 }
 
 const COLUMNS =
-  "id,reference,product_label,product_name,item_count,client,phone,source,assigned_to,amount,status,shipping,date,ville,tarif,quartier,adresse,tracking_number,tracking_error,delivery_status,delivery_status_code,payment_status,deliverer,deliverer_phone,delivery_date,parcel_type,stock_items,carrier,customer_note,restocked_at,woo_order_id,woo_store,utm_source,utm_medium,utm_campaign,utm_content,last_modified_by,last_modified_at";
+  "id,reference,product_label,product_name,item_count,client,phone,source,assigned_to,amount,status,shipping,date,ville,tarif,quartier,adresse,tracking_number,tracking_error,delivery_status,delivery_status_code,payment_status,deliverer,deliverer_phone,delivery_date,parcel_type,stock_items,carrier,customer_note,followup_interest,followup_by,followup_at,followup_note,restocked_at,woo_order_id,woo_store,utm_source,utm_medium,utm_campaign,utm_content,last_modified_by,last_modified_at";
 
 export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
   const supabase = getSupabaseServerClient();

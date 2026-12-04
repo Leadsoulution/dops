@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import {
+  REPONSES_SUIVI,
+  SUIVI,
+  fondSuivi,
+  horodaterSuivi,
+  reponseSuivi,
+} from "./suivi-livraison";
+
+/**
+ * Les deux couleurs sont celles demandees, au code pres : les changer
+ * casserait la lecture d'un coup d'oeil que toute l'equipe partage.
+ */
+describe("couleurs du suivi", () => {
+  it("colore une commande interessee en vert", () => {
+    expect(fondSuivi({ followupInterest: "interesse" })).toBe("#B0F2B6");
+  });
+
+  it("colore une commande pas interessee en rouge capucine", () => {
+    expect(fondSuivi({ followupInterest: "pas_interesse" })).toBe("#FF5E4D");
+  });
+
+  it("laisse blanche une commande que personne n'a rappelee", () => {
+    expect(fondSuivi({})).toBeUndefined();
+    expect(fondSuivi({ followupInterest: null })).toBeUndefined();
+  });
+
+  it("ignore une valeur inconnue plutot que de casser la liste", () => {
+    // La base est aussi ecrite par des scripts : une troisieme valeur
+    // ne doit pas faire tomber l'ecran entier.
+    const douteux = { followupInterest: "peut-etre" } as never;
+    expect(reponseSuivi(douteux)).toBeNull();
+    expect(fondSuivi(douteux)).toBeUndefined();
+  });
+
+  it("n'expose que les deux reponses", () => {
+    expect(REPONSES_SUIVI).toEqual(["interesse", "pas_interesse"]);
+    expect(SUIVI.interesse.libelle).toBe("Interesse");
+    expect(SUIVI.pas_interesse.libelle).toBe("Pas interesse");
+  });
+});
+
+/**
+ * Qui a appele, et quand. C'est la moitie de l'interet du suivi : sans
+ * nom fiable, un agent ne sait pas s'il doit refaire l'appel.
+ */
+describe("horodaterSuivi", () => {
+  const quand = new Date("2026-12-04T09:30:00.000Z");
+
+  it("inscrit l'auteur et l'heure quand une reponse est posee", () => {
+    expect(
+      horodaterSuivi({ followupInterest: "interesse" }, "Ghizlan", quand)
+    ).toEqual({
+      followupInterest: "interesse",
+      followupBy: "Ghizlan",
+      followupAt: "2026-12-04T09:30:00.000Z",
+    });
+  });
+
+  it("efface l'auteur et l'heure quand la reponse est retiree", () => {
+    expect(
+      horodaterSuivi({ followupInterest: null }, "Ghizlan", quand)
+    ).toEqual({
+      followupInterest: null,
+      followupBy: null,
+      followupAt: null,
+    });
+  });
+
+  it("garde la note du suivi quand la reponse est retiree", () => {
+    // Ce que le client a dit reste vrai meme si l'agent s'est trompe
+    // de bouton : seule la reponse s'efface.
+    const sortie = horodaterSuivi(
+      { followupInterest: null, followupNote: "il part en voyage" },
+      "Sanaa",
+      quand
+    );
+    expect(sortie.followupNote).toBe("il part en voyage");
+  });
+
+  it("ne touche a rien quand le changement ne concerne pas le suivi", () => {
+    // Sans cette garde, enregistrer une ville reecrirait l'auteur du
+    // suivi a chaque fois, et effacerait le nom de qui a appele.
+    const changes = { ville: "Meknes" };
+    expect(horodaterSuivi(changes, "Sanaa", quand)).toBe(changes);
+  });
+
+  it("n'ecrase pas l'auteur quand seule la note du suivi change", () => {
+    const changes = { followupNote: "rappeler lundi" };
+    expect(horodaterSuivi(changes, "Sanaa", quand)).toEqual(changes);
+  });
+});
