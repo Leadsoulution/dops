@@ -3,14 +3,18 @@ import type { Lead } from "@/components/dashboard/leads-data";
 /**
  * Suivi de livraison : la reponse du client rappele apres un echec.
  *
- * Les deux couleurs sont celles demandees, a la valeur exacte. Elles
- * sont posees en style en ligne et non par une classe Tailwind : la
+ * Les fonds sont les deux couleurs choisies, a la valeur exacte. Ils
+ * sont poses en style en ligne et non par une classe Tailwind : la
  * ligne du tableau porte deja `hover:bg-gray-50/60`, et une classe de
  * fond perdrait contre le survol. Un style en ligne gagne contre toute
  * classe, survol compris, donc la couleur tient quand la souris passe.
  *
- * Elles vivent ici plutot que dans chaque ecran parce que la liste les
- * utilise deux fois — tableau sur ordinateur, carte sur telephone — et
+ * Les boutons, eux, reprennent les classes des boutons d'appel
+ * existants : ce sont les memes gestes, ils n'ont pas a inventer une
+ * autre palette, et leur libelle blanc y reste lisible.
+ *
+ * Tout vit ici plutot que dans chaque ecran parce que la liste s'en
+ * sert deux fois — tableau sur ordinateur, carte sur telephone — et
  * que deux copies finiraient par diverger.
  */
 export type ReponseSuivi = "interesse" | "pas_interesse";
@@ -21,14 +25,16 @@ export const SUIVI: Record<
 > = {
   interesse: {
     libelle: "Interesse",
-    fond: "#B0F2B6",
-    bouton: "#4BBF57",
+    fond: "#C4F5C8",
+    bouton: "bg-emerald-700 hover:bg-emerald-800",
   },
   pas_interesse: {
     libelle: "Pas interesse",
-    // Rouge capucine.
-    fond: "#FF5E4D",
-    bouton: "#E8442F",
+    // Rouge capucine, eclairci pour que la date et la ville restent
+    // lisibles par-dessus : a pleine saturation leur contraste tombait
+    // a 1,6, c'est-a-dire a rien.
+    fond: "#FFCFCA",
+    bouton: "bg-red-600 hover:bg-red-700",
   },
 };
 

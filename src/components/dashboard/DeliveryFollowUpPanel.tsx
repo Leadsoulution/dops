@@ -108,10 +108,9 @@ export default function DeliveryFollowUpPanel({
                 key={reponse}
                 onClick={() => poser(reponse)}
                 disabled={!onFollowUpChange || pending !== null || actif}
-                style={{ backgroundColor: SUIVI[reponse].bouton }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-[12.5px] font-medium text-white transition-opacity disabled:opacity-60 ${
-                  actif ? "ring-2 ring-gray-900 ring-offset-1" : "hover:opacity-90"
-                }`}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-[12.5px] font-medium text-white transition-colors disabled:opacity-60 ${
+                  SUIVI[reponse].bouton
+                } ${actif ? "ring-2 ring-gray-900 ring-offset-1" : ""}`}
               >
                 {pending === reponse ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

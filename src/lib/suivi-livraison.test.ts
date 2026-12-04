@@ -13,11 +13,11 @@ import {
  */
 describe("couleurs du suivi", () => {
   it("colore une commande interessee en vert", () => {
-    expect(fondSuivi({ followupInterest: "interesse" })).toBe("#B0F2B6");
+    expect(fondSuivi({ followupInterest: "interesse" })).toBe("#C4F5C8");
   });
 
-  it("colore une commande pas interessee en rouge capucine", () => {
-    expect(fondSuivi({ followupInterest: "pas_interesse" })).toBe("#FF5E4D");
+  it("colore une commande pas interessee en rouge capucine clair", () => {
+    expect(fondSuivi({ followupInterest: "pas_interesse" })).toBe("#FFCFCA");
   });
 
   it("laisse blanche une commande que personne n'a rappelee", () => {
