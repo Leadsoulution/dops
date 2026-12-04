@@ -99,3 +99,48 @@ export function horodaterSuivi<T extends Record<string, unknown>>(
     followupAt: pose ? maintenant.toISOString() : null,
   };
 }
+
+/**
+ * Les statuts de livraison qui appellent un coup de fil.
+ *
+ * Le filtre se fait sur le code du transporteur et non sur le libelle
+ * affiche : la base contient "Retourne", "Retourné" et "En cours de
+ * retour" pour un seul et meme RETURNED, et un filtre par libelle en
+ * oublierait les deux tiers.
+ *
+ * Sont dedans tous les cas ou la livraison a echoue ou s'est arretee a
+ * cause du client. Restent dehors les colis qui avancent normalement
+ * (en transit, ramasse, en cours de livraison), ceux qui sont livres,
+ * et les livraisons programmees : elles ont deja leur rendez-vous.
+ *
+ * TSUIVI n'y est pas non plus, bien qu'il couvre "Incident" : le meme
+ * code sert a "En transit" et a "Arrive au centre de tri", qui ne
+ * demandent rien. Mieux vaut un incident oublie qu'une file noyee.
+ */
+export const CODES_A_SUIVRE = new Set([
+  "NO_ANSWER",
+  "UNREACHABLE",
+  "UNREACHABLE_TEAM",
+  "VOICEMAIL_TEAM",
+  "REFUSE",
+  "CANCELED",
+  "CANCELED_TEAM",
+  "OUT_OF_AREA",
+  "RETURNED",
+  "RELAUNCH",
+  "POSTPONED",
+]);
+
+/**
+ * Cette commande attend-elle un appel de suivi ?
+ *
+ * Une commande deja repondue y reste : c'est la couleur de sa ligne qui
+ * dit qu'elle est traitee. La faire disparaitre au moment du clic
+ * ferait sauter la liste sous les doigts de l'agent, et empecherait de
+ * revenir sur une reponse posee de travers.
+ */
+export function aBesoinDeSuivi(
+  lead: Pick<Lead, "deliveryStatusCode">
+): boolean {
+  return CODES_A_SUIVRE.has(lead.deliveryStatusCode ?? "");
+}

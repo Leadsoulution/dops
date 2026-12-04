@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  CODES_A_SUIVRE,
   REPONSES_SUIVI,
   SUIVI,
+  aBesoinDeSuivi,
   basculer,
   fondSuivi,
   horodaterSuivi,
@@ -112,5 +114,70 @@ describe("basculer", () => {
     // Se tromper de bouton ne doit pas obliger a l'effacer d'abord.
     expect(basculer("interesse", "pas_interesse")).toBe("pas_interesse");
     expect(basculer("pas_interesse", "interesse")).toBe("interesse");
+  });
+});
+
+/**
+ * Quelles commandes le bouton "A suivre" ramene.
+ *
+ * Le tri se fait sur le code du transporteur, jamais sur le libelle :
+ * la base porte "Retourne", "Retourné" et "En cours de retour" pour un
+ * seul et meme RETURNED.
+ */
+describe("aBesoinDeSuivi", () => {
+  const codes = (...liste: string[]) =>
+    liste.map((c) => aBesoinDeSuivi({ deliveryStatusCode: c }));
+
+  it("retient les livraisons bloquees par le client", () => {
+    expect(
+      codes(
+        "NO_ANSWER",
+        "UNREACHABLE",
+        "UNREACHABLE_TEAM",
+        "VOICEMAIL_TEAM",
+        "REFUSE",
+        "CANCELED",
+        "CANCELED_TEAM",
+        "OUT_OF_AREA",
+        "RETURNED",
+        "RELAUNCH",
+        "POSTPONED"
+      )
+    ).toEqual(Array(11).fill(true));
+  });
+
+  it("laisse dehors les colis qui avancent normalement", () => {
+    // Un colis en transit n'attend personne : le mettre dans la file
+    // noierait les quelques-uns qui attendent vraiment un appel.
+    expect(
+      codes(
+        "DELIVERED",
+        "DISTRIBUTION",
+        "TSUIVI",
+        "PROGRAMMED",
+        "NEW_PARCEL",
+        "WAITING_PICKUP",
+        "SENT"
+      )
+    ).toEqual(Array(7).fill(false));
+  });
+
+  it("laisse dehors une commande qui n'est pas encore partie", () => {
+    expect(aBesoinDeSuivi({})).toBe(false);
+    expect(aBesoinDeSuivi({ deliveryStatusCode: undefined })).toBe(false);
+  });
+
+  it("garde les commandes deja repondues dans la file", () => {
+    // La couleur de la ligne dit qu'elles sont traitees. Les faire
+    // disparaitre au clic ferait sauter la liste sous les doigts de
+    // l'agent, et empecherait de revenir sur une reponse de travers.
+    expect(
+      aBesoinDeSuivi({ deliveryStatusCode: "RETURNED" })
+    ).toBe(true);
+  });
+
+  it("ne retient aucun code inconnu par accident", () => {
+    expect(CODES_A_SUIVRE.has("LIVRE")).toBe(false);
+    expect(aBesoinDeSuivi({ deliveryStatusCode: "" })).toBe(false);
   });
 });

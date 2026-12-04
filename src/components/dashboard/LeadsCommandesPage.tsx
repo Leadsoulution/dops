@@ -8,6 +8,7 @@ import {
   Upload,
   Plus,
   Search,
+  Headset,
   SlidersHorizontal,
   Calendar,
   Truck,
@@ -76,7 +77,7 @@ import { currentProfile } from "@/lib/session";
 import RowActionsMenu from "./RowActionsMenu";
 import CreateCommandeModal, { generateReference } from "./CreateCommandeModal";
 import OrderDetailsModal from "./OrderDetailsModal";
-import { fondSuivi } from "@/lib/suivi-livraison";
+import { aBesoinDeSuivi, fondSuivi } from "@/lib/suivi-livraison";
 import EditOrderModal from "./EditOrderModal";
 import ChangeStatusModal from "./ChangeStatusModal";
 import AssignModal from "./AssignModal";
@@ -287,6 +288,12 @@ export default function LeadsCommandesPage() {
     transporteur: [] as string[],
     paiement: [] as string[],
   });
+  /*
+   * Le raccourci "A suivre". Il vit hors de `filters` parce que celui-ci
+   * ne contient que des listes de valeurs, et que son compteur
+   * additionne leurs longueurs : un booleen y rendrait NaN.
+   */
+  const [aSuivre, setASuivre] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [sendingToForceLog, setSendingToForceLog] = useState<Set<string>>(new Set());
@@ -592,12 +599,12 @@ export default function LeadsCommandesPage() {
     (filters.transporteur.length === 0 ||
       filters.transporteur.includes(carrierLabel(lead) ?? "")) &&
     (filters.paiement.length === 0 ||
-      filters.paiement.includes(lead.paymentStatus ?? ""));
+      filters.paiement.includes(lead.paymentStatus ?? "")) &&
+    (!aSuivre || aBesoinDeSuivi(lead));
 
-  const activeFilterCount = Object.values(filters).reduce(
-    (total, values) => total + values.length,
-    0
-  );
+  const activeFilterCount =
+    Object.values(filters).reduce((total, values) => total + values.length, 0) +
+    (aSuivre ? 1 : 0);
 
   function resetFilters() {
     setFilters({
@@ -611,6 +618,7 @@ export default function LeadsCommandesPage() {
       platform: [],
       campagne: [],
     });
+    setASuivre(false);
     // Les pastilles gardent leur selection en interne : les remonter est le
     // seul moyen de les remettre a zero en meme temps que l'etat du parent.
     setFiltersResetKey((k) => k + 1);
@@ -630,6 +638,14 @@ export default function LeadsCommandesPage() {
    * identique a chaque fois.
    */
   const flags = useMemo(() => clientFlags(leadsState), [leadsState]);
+
+  /*
+   * Combien de commandes attendent un appel, dans la periode et
+   * l'onglet courants. Le compte ignore les autres filtres, comme les
+   * compteurs d'onglets : il doit dire ce qu'on trouverait en
+   * appuyant, pas ce qui reste une fois tout restreint.
+   */
+  const nombreASuivre = filteredLeads.filter(aBesoinDeSuivi).length;
 
   const query = searchQuery.trim().toLowerCase();
   const visibleLeads = filteredLeads.filter(
@@ -1254,6 +1270,33 @@ export default function LeadsCommandesPage() {
       */}
       <div className="relative z-20 mb-3 flex items-center gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible">
         <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+        {/*
+          Le raccourci vers les commandes qui attendent un appel.
+
+          Ce n'est pas une pastille de filtre comme les autres : elle
+          ne propose aucun choix, elle repond a une seule question —
+          qui dois-je rappeler ? Elle garde donc la forme des boutons
+          de periode, pleine quand elle est active.
+        */}
+        <button
+          onClick={() => setASuivre((v) => !v)}
+          title="Colis refuses, annules, retournes, injoignables ou hors zone"
+          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+            aSuivre
+              ? "bg-gray-900 text-white"
+              : "border border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
+          }`}
+        >
+          <Headset className="h-3.5 w-3.5" />
+          A suivre
+          <span
+            className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] ${
+              aSuivre ? "bg-white/20" : "bg-gray-100 text-gray-500"
+            }`}
+          >
+            {nombreASuivre}
+          </span>
+        </button>
         <SelectDropdown
           key={`produits-${filtersResetKey}`}
           variant="chip"
