@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   REPONSES_SUIVI,
   SUIVI,
+  basculer,
   fondSuivi,
   horodaterSuivi,
   reponseSuivi,
@@ -88,5 +89,28 @@ describe("horodaterSuivi", () => {
   it("n'ecrase pas l'auteur quand seule la note du suivi change", () => {
     const changes = { followupNote: "rappeler lundi" };
     expect(horodaterSuivi(changes, "Sanaa", quand)).toEqual(changes);
+  });
+});
+
+/**
+ * Le bouton deja choisi retire la reponse. Sans cela, un clic de
+ * travers restait affiche pour toute l'equipe et laissait croire que
+ * le client avait ete appele.
+ */
+describe("basculer", () => {
+  it("pose la reponse quand rien n'est choisi", () => {
+    expect(basculer(null, "interesse")).toBe("interesse");
+    expect(basculer(null, "pas_interesse")).toBe("pas_interesse");
+  });
+
+  it("retire la reponse quand on reappuie sur le meme bouton", () => {
+    expect(basculer("interesse", "interesse")).toBeNull();
+    expect(basculer("pas_interesse", "pas_interesse")).toBeNull();
+  });
+
+  it("remplace la reponse quand on appuie sur l'autre bouton", () => {
+    // Se tromper de bouton ne doit pas obliger a l'effacer d'abord.
+    expect(basculer("interesse", "pas_interesse")).toBe("pas_interesse");
+    expect(basculer("pas_interesse", "interesse")).toBe("interesse");
   });
 });

@@ -50,6 +50,21 @@ export function reponseSuivi(lead: Pick<Lead, "followupInterest">) {
 }
 
 /**
+ * La reponse a enregistrer quand on appuie sur un bouton.
+ *
+ * Appuyer sur celui qui est deja choisi la retire : c'est le meme
+ * geste qui pose et qui defait. Sans cela, un clic de travers laissait
+ * la ligne coloree pour toute l'equipe, et faisait croire que le
+ * client avait ete appele.
+ */
+export function basculer(
+  posee: ReponseSuivi | null,
+  appuye: ReponseSuivi
+): ReponseSuivi | null {
+  return posee === appuye ? null : appuye;
+}
+
+/**
  * La couleur de fond de la ligne, ou `undefined` pour la laisser
  * blanche. A passer telle quelle a l'attribut `style`.
  */

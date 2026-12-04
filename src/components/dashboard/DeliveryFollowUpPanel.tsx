@@ -1,11 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Headset, Loader2, StickyNote, ThumbsDown, ThumbsUp } from "lucide-react";
+import {
+  Check,
+  Headset,
+  Loader2,
+  StickyNote,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
 import type { Lead } from "./leads-data";
 import {
   REPONSES_SUIVI,
   SUIVI,
+  basculer,
   reponseSuivi,
   type ReponseSuivi,
 } from "@/lib/suivi-livraison";
@@ -103,17 +111,29 @@ export default function DeliveryFollowUpPanel({
           {REPONSES_SUIVI.map((reponse) => {
             const actif = pose === reponse;
             const Icone = ICONES[reponse];
+            // Le bouton deja choisi retire la reponse : c'est le meme
+            // geste qui la pose et qui la defait, sans aller chercher
+            // une commande d'effacement ailleurs dans le panneau.
+            const enCours =
+              pending === reponse || (actif && pending === "effacer");
             return (
               <button
                 key={reponse}
-                onClick={() => poser(reponse)}
-                disabled={!onFollowUpChange || pending !== null || actif}
+                onClick={() => poser(basculer(pose, reponse))}
+                disabled={!onFollowUpChange || pending !== null}
+                title={
+                  actif
+                    ? "Appuyer de nouveau pour retirer cette reponse"
+                    : undefined
+                }
                 className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-[12.5px] font-medium text-white transition-colors disabled:opacity-60 ${
                   SUIVI[reponse].bouton
                 } ${actif ? "ring-2 ring-gray-900 ring-offset-1" : ""}`}
               >
-                {pending === reponse ? (
+                {enCours ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : actif ? (
+                  <Check className="h-3.5 w-3.5" />
                 ) : (
                   <Icone className="h-3.5 w-3.5" />
                 )}
@@ -122,6 +142,11 @@ export default function DeliveryFollowUpPanel({
             );
           })}
         </div>
+        {pose && onFollowUpChange && (
+          <p className="mt-1.5 text-[11.5px] text-gray-400">
+            Appuyez de nouveau sur le meme bouton pour retirer cette reponse.
+          </p>
+        )}
 
         {/*
           Qui a appele, et quand. C'est la moitie de l'interet du
@@ -149,15 +174,6 @@ export default function DeliveryFollowUpPanel({
             <p className="text-[12px] text-gray-400">
               Personne n&apos;a encore rappele ce client.
             </p>
-          )}
-          {pose && onFollowUpChange && (
-            <button
-              onClick={() => poser(null)}
-              disabled={pending !== null}
-              className="mt-1.5 text-[11.5px] text-gray-500 underline underline-offset-2 hover:text-gray-700 disabled:opacity-60"
-            >
-              {pending === "effacer" ? "Effacement..." : "Effacer la reponse"}
-            </button>
           )}
         </div>
 
