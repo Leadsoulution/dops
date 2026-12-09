@@ -137,7 +137,7 @@ export type Lead = {
    * champ" : la distinction permet de revenir en arriere apres un clic
    * de travers, sans que chaque autre modification remette la couleur.
    */
-  followupInterest?: "interesse" | "pas_interesse" | null;
+  followupInterest?: "interesse" | "pas_interesse" | "plus_3_jours" | null;
   /**
    * Agent ou administrateur qui a pose la reponse ci-dessus. `null`
    * l'efface, en meme temps que la reponse : sans reponse, il n'y a

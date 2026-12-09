@@ -11,13 +11,14 @@ import type { Lead } from "@/components/dashboard/leads-data";
  *
  * Les boutons, eux, reprennent les classes des boutons d'appel
  * existants : ce sont les memes gestes, ils n'ont pas a inventer une
- * autre palette, et leur libelle blanc y reste lisible.
+ * autre palette. Chacun porte la couleur de son libelle, pour qu'il
+ * reste lisible sur son fond.
  *
  * Tout vit ici plutot que dans chaque ecran parce que la liste s'en
  * sert deux fois — tableau sur ordinateur, carte sur telephone — et
  * que deux copies finiraient par diverger.
  */
-export type ReponseSuivi = "interesse" | "pas_interesse";
+export type ReponseSuivi = "interesse" | "pas_interesse" | "plus_3_jours";
 
 export const SUIVI: Record<
   ReponseSuivi,
@@ -26,7 +27,7 @@ export const SUIVI: Record<
   interesse: {
     libelle: "Interesse",
     fond: "#C4F5C8",
-    bouton: "bg-emerald-700 hover:bg-emerald-800",
+    bouton: "bg-emerald-700 text-white hover:bg-emerald-800",
   },
   pas_interesse: {
     libelle: "Pas interesse",
@@ -34,7 +35,16 @@ export const SUIVI: Record<
     // lisibles par-dessus : a pleine saturation leur contraste tombait
     // a 1,6, c'est-a-dire a rien.
     fond: "#FFCFCA",
-    bouton: "bg-red-600 hover:bg-red-700",
+    bouton: "bg-red-600 text-white hover:bg-red-700",
+  },
+  plus_3_jours: {
+    // Le client veut sa commande, mais pas avant trois jours ou plus :
+    // la ligne passe en jaune pour qu'on sache qu'il faudra le relivrer
+    // plus tard, et non tout de suite.
+    libelle: "+3 jours",
+    fond: "#FFF1A8",
+    // Libelle sombre : du blanc sur du jaune tombe sous 2 de contraste.
+    bouton: "bg-yellow-400 text-gray-900 hover:bg-yellow-500",
   },
 };
 
@@ -43,7 +53,12 @@ export const REPONSES_SUIVI = Object.keys(SUIVI) as ReponseSuivi[];
 /** La reponse posee sur cette commande, ou rien si personne n'a appele. */
 export function reponseSuivi(lead: Pick<Lead, "followupInterest">) {
   const valeur = lead.followupInterest;
-  if (valeur === "interesse" || valeur === "pas_interesse") return valeur;
+  if (
+    valeur === "interesse" ||
+    valeur === "pas_interesse" ||
+    valeur === "plus_3_jours"
+  )
+    return valeur;
   // Une valeur inattendue venue de la base ne colore rien plutot que
   // de faire planter la liste entiere.
   return null;

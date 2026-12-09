@@ -36,8 +36,13 @@ describe("couleurs du suivi", () => {
     expect(fondSuivi(douteux)).toBeUndefined();
   });
 
-  it("n'expose que les deux reponses", () => {
-    expect(REPONSES_SUIVI).toEqual(["interesse", "pas_interesse"]);
+  it("colore une commande a relivrer dans plus de 3 jours en jaune", () => {
+    expect(fondSuivi({ followupInterest: "plus_3_jours" })).toBe("#FFF1A8");
+  });
+
+  it("n'expose que les trois reponses", () => {
+    expect(REPONSES_SUIVI).toEqual(["interesse", "pas_interesse", "plus_3_jours"]);
+    expect(SUIVI.plus_3_jours.libelle).toBe("+3 jours");
     expect(SUIVI.interesse.libelle).toBe("Interesse");
     expect(SUIVI.pas_interesse.libelle).toBe("Pas interesse");
   });

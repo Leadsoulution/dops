@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  CalendarClock,
   Check,
   Headset,
   Loader2,
@@ -33,7 +34,11 @@ function quand(iso: string): string {
   }).format(d);
 }
 
-const ICONES = { interesse: ThumbsUp, pas_interesse: ThumbsDown } as const;
+const ICONES = {
+  interesse: ThumbsUp,
+  pas_interesse: ThumbsDown,
+  plus_3_jours: CalendarClock,
+} as const;
 
 /**
  * Suivi de livraison : ce que le client repond quand on le rappelle
@@ -107,7 +112,7 @@ export default function DeliveryFollowUpPanel({
           Le client a-t-il toujours envie de sa commande ?
         </p>
 
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-3 gap-2">
           {REPONSES_SUIVI.map((reponse) => {
             const actif = pose === reponse;
             const Icone = ICONES[reponse];
@@ -126,7 +131,7 @@ export default function DeliveryFollowUpPanel({
                     ? "Appuyer de nouveau pour retirer cette reponse"
                     : undefined
                 }
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-[12.5px] font-medium text-white transition-colors disabled:opacity-60 ${
+                className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 py-2.5 text-[12.5px] font-medium transition-colors disabled:opacity-60 ${
                   SUIVI[reponse].bouton
                 } ${actif ? "ring-2 ring-gray-900 ring-offset-1" : ""}`}
               >
