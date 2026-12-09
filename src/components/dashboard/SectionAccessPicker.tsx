@@ -32,7 +32,10 @@ export default function SectionAccessPicker({
     );
   }
 
-  const groups = [...new Set(APP_SECTIONS.map((s) => s.group))];
+  // Les sections ouvertes a tous n'ont pas de case : il n'y a rien a
+  // choisir.
+  const cochables = APP_SECTIONS.filter((s) => !s.toujours);
+  const groups = [...new Set(cochables.map((s) => s.group))];
 
   return (
     <div className="rounded-lg border border-gray-200">
@@ -40,7 +43,13 @@ export default function SectionAccessPicker({
         <p className="text-[12.5px] font-medium text-gray-700">
           Pages accessibles{" "}
           <span className="font-mono text-gray-400">
-            ({new Set(role === "Admin" ? [...value, ADMIN_LOCKED_SECTION] : value).size}/
+            ({
+              new Set(
+                (role === "Admin" ? [...value, ADMIN_LOCKED_SECTION] : value).filter(
+                  (k) => ALL_SECTION_KEYS.includes(k)
+                )
+              ).size
+            }/
             {ALL_SECTION_KEYS.length})
           </span>
         </p>
@@ -70,7 +79,7 @@ export default function SectionAccessPicker({
             <p className="px-1 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">
               {group}
             </p>
-            {APP_SECTIONS.filter((s) => s.group === group).map((section) => {
+            {cochables.filter((s) => s.group === group).map((section) => {
               const isLocked = locked(section.key);
               const checked = value.includes(section.key) || isLocked;
               return (

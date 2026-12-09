@@ -24,6 +24,12 @@ export type AppSection = {
    * elle detaille la section a laquelle on a deja acces.
    */
   children?: { label: string; href: string }[];
+  /**
+   * Ouverte a tous les comptes, sans case a cocher. Ce que chacun y
+   * voit est decide par le serveur : les Taches montrent a un agent
+   * les siennes seulement, et toutes a un administrateur.
+   */
+  toujours?: boolean;
 };
 
 export const APP_SECTIONS: AppSection[] = [
@@ -47,6 +53,7 @@ export const APP_SECTIONS: AppSection[] = [
    */
   { key: "suivi", label: "Suivi", href: "/relances", group: "PRINCIPAL" },
   { key: "perf-agents", label: "Perf. Agents", href: "/perf-agents", group: "PRINCIPAL" },
+  { key: "taches", label: "Taches", href: "/taches", group: "PRINCIPAL", toujours: true },
   { key: "products", label: "Produits", href: "/products", group: "COMMERCE" },
   { key: "inventaire", label: "Inventaire", href: "/inventaire", group: "COMMERCE" },
   { key: "integrations", label: "Integrations", href: "/integrations", group: "COMMERCE" },
@@ -64,7 +71,12 @@ export const APP_SECTIONS: AppSection[] = [
   { key: "parametres", label: "Parametres", href: "/parametres", group: "GESTION" },
 ];
 
-export const ALL_SECTION_KEYS = APP_SECTIONS.map((s) => s.key);
+/** Les sections qu'on coche une a une sur un compte. */
+export const ALL_SECTION_KEYS = APP_SECTIONS.filter((s) => !s.toujours).map(
+  (s) => s.key
+);
+
+const SECTIONS_TOUJOURS = APP_SECTIONS.filter((s) => s.toujours).map((s) => s.key);
 
 /** Acces donnes par defaut a un nouvel agent. */
 export const DEFAULT_AGENT_SECTIONS = ["leads", "confirmation"];
@@ -87,15 +99,19 @@ export function sectionForPath(pathname: string): AppSection | undefined {
  */
 export const ADMIN_LOCKED_SECTION = "utilisateurs";
 
-/** Acces effectifs d'un compte, verrou administrateur compris. */
+/**
+ * Acces effectifs d'un compte : ses cases cochees, plus les sections
+ * ouvertes a tous, plus le verrou administrateur.
+ */
 export function effectiveAccess(profile: {
   role: string;
   pageAccess: string[];
 }): string[] {
-  if (profile.role !== "Admin") return profile.pageAccess;
-  return profile.pageAccess.includes(ADMIN_LOCKED_SECTION)
-    ? profile.pageAccess
-    : [...profile.pageAccess, ADMIN_LOCKED_SECTION];
+  const acces = new Set([...profile.pageAccess, ...SECTIONS_TOUJOURS]);
+  if (profile.role === "Admin") acces.add(ADMIN_LOCKED_SECTION);
+  // Dans l'ordre de la barre laterale : la premiere page autorisee
+  // reste celle qu'on attend, et non la derniere ajoutee.
+  return APP_SECTIONS.map((s) => s.key).filter((k) => acces.has(k));
 }
 
 /**
@@ -118,7 +134,11 @@ export function firstAllowedHref(profile: {
   role: string;
   pageAccess: string[];
 }): string {
+  // Les Taches, ouvertes a tous, ne servent de page d'arrivee que si
+  // le compte n'a rien d'autre.
   const allowed = effectiveAccess(profile);
-  const section = APP_SECTIONS.find((s) => allowed.includes(s.key));
+  const section =
+    APP_SECTIONS.find((s) => !s.toujours && allowed.includes(s.key)) ??
+    APP_SECTIONS.find((s) => allowed.includes(s.key));
   return section?.href ?? "/utilisateurs";
 }
