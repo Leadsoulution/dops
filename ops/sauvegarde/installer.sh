@@ -54,6 +54,26 @@ else
   echo "   installe : $(pg_dump --version)"
 fi
 
+echo "== 1b. rclone (copie sur Google Drive)"
+# Le paquet .deb officiel plutot que celui d'apt : les versions des
+# depots Ubuntu/Debian ont souvent plusieurs annees de retard.
+if command -v rclone >/dev/null; then
+  echo "   deja present : $(rclone version | head -1)"
+elif command -v dpkg >/dev/null; then
+  ARCH="$(dpkg --print-architecture)"
+  DEB="$(mktemp --suffix=.deb)"
+  # Non bloquant : sans rclone, la sauvegarde locale marche quand meme.
+  if curl -fsSL "https://downloads.rclone.org/rclone-current-linux-${ARCH}.deb" -o "$DEB" \
+     && dpkg -i "$DEB" >/dev/null; then
+    echo "   installe : $(rclone version | head -1)"
+  else
+    echo "   ECHEC de l'installation de rclone : pas de copie sur Drive tant qu'il manque." >&2
+  fi
+  rm -f "$DEB"
+else
+  echo "   Installe rclone a la main (https://rclone.org/install/), puis relance." >&2
+fi
+
 echo "== 2. Scripts dans $CIBLE"
 install -d -m 0755 "$CIBLE"
 install -m 0755 "$SOURCE/sauvegarder.sh" "$CIBLE/"
@@ -107,6 +127,10 @@ Il reste deux choses a faire, dans cet ordre :
        sudo cat $DONNEES/etat.txt
 
 Ensuite elle tourne seule chaque nuit a 3h30.
+
+  Copie sur Google Drive : si ce n'est pas deja fait, connecter
+  rclone a Google Drive (voir LISEZMOI.md, "Copie sur Google Drive") :
+       sudo rclone config --config /etc/orderly/rclone.conf
 
   Prochaine execution prevue :  systemctl list-timers orderly-sauvegarde
   Journal des dernieres fois :  journalctl -u orderly-sauvegarde -n 50

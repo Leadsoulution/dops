@@ -37,6 +37,13 @@ set +a
 : "${GARDER_JOURS:=30}"
 : "${BUCKET:=product-images}"
 : "${ALERTE_WEBHOOK:=}"
+: "${DRIVE_DESTINATION:=}"
+: "${DRIVE_GARDER_JOURS:=365}"
+: "${RCLONE_CONFIG:=/etc/orderly/rclone.conf}"
+# rclone lit sa configuration dans cette variable. On la fixe nous-memes :
+# sous systemd, sans User=, HOME n'est pas defini et rclone chercherait
+# sa configuration au mauvais endroit.
+export RCLONE_CONFIG
 
 # Le pooler, en mode session (port 5432). Le port 6543 est en mode
 # transaction : pg_dump n'y fonctionne pas de facon fiable, il lui faut
@@ -88,7 +95,12 @@ export PGPASSFILE
 # (require), pas authentifier le serveur. Si on fournit l'AC
 # (Project Settings -> Database -> SSL Configuration), on passe en
 # verify-full, qui ferme la porte a un interception.
-if [ -n "${SUPABASE_CA_CERT:-}" ] && [ -r "${SUPABASE_CA_CERT:-}" ]; then
+#
+# Supabase auto-heberge sur ce meme serveur : le pooler ecoute sur
+# 127.0.0.1, sans TLS, et le trafic ne quitte pas la machine.
+if [ "$HOTE" = 127.0.0.1 ] || [ "$HOTE" = localhost ]; then
+  export PGSSLMODE=disable
+elif [ -n "${SUPABASE_CA_CERT:-}" ] && [ -r "${SUPABASE_CA_CERT:-}" ]; then
   export PGSSLMODE=verify-full
   export PGSSLROOTCERT="$SUPABASE_CA_CERT"
 else
@@ -206,6 +218,55 @@ for vieux in "$DESTINATION"/{donnees,comptes,manifeste,fichiers}-*; do
   fi
 done
 dire "menage : $SUPPRIMEES fichier(s) supprime(s), plus ancienne gardee : $(basename "$(ls -1 "$DESTINATION"/donnees-* 2>/dev/null | sort | head -1)" 2>/dev/null || echo aucune)"
+
+# 6. Copie hors du VPS, sur Google Drive. Si le VPS disparait, les
+# sauvegardes locales disparaissent avec lui : c'est cette copie qui
+# reste. Non bloquant : la sauvegarde locale est deja faite et relue.
+#
+# "rclone copy" n'efface jamais rien sur Drive et n'envoie que ce qui
+# manque : apres une panne de Drive, la nuit suivante rattrape les jours
+# manques. Les fichiers .partiel et .suspect ne sont jamais envoyes.
+if [ -n "$DRIVE_DESTINATION" ]; then
+  dire "copie vers Google Drive ($DRIVE_DESTINATION)..."
+  RCLONE_OPTIONS=(--retries 3 --contimeout 30s --timeout 5m --log-level ERROR)
+  if ! command -v rclone >/dev/null; then
+    PROBLEMES+=("rclone n'est pas installe, aucune copie sur Google Drive")
+    dire "drive : rclone introuvable (relancer installer.sh)"
+  elif [ ! -r "$RCLONE_CONFIG" ]; then
+    PROBLEMES+=("rclone n'est pas configure ($RCLONE_CONFIG), aucune copie sur Google Drive")
+    dire "drive : configuration rclone absente : $RCLONE_CONFIG"
+  elif rclone copy "$DESTINATION" "$DRIVE_DESTINATION" "${RCLONE_OPTIONS[@]}" \
+         --filter "+ /donnees-*.dump" --filter "+ /comptes-*.dump" \
+         --filter "+ /fichiers-*.tar.gz" --filter "+ /manifeste-*.txt" \
+         --filter "- *" 2>>"$JOURNAL"; then
+    # On verifie que la sauvegarde du jour est bien arrivee, plutot que
+    # de croire rclone sur parole. La liste est lue en entier avant le
+    # grep : un "grep -q" en bout de tube couperait rclone en route, et
+    # avec pipefail une copie reussie passerait pour un echec.
+    SUR_DRIVE="$(rclone lsf "$DRIVE_DESTINATION" --files-only "${RCLONE_OPTIONS[@]}" 2>>"$JOURNAL" || true)"
+    if grep -qx "donnees-$JOUR.dump" <<<"$SUR_DRIVE"; then
+      dire "drive : copie faite et verifiee"
+    else
+      PROBLEMES+=("la copie sur Google Drive n'a pas pu etre verifiee")
+      dire "drive : donnees-$JOUR.dump absent de Drive apres la copie"
+    fi
+    # Menage sur Drive : on garde DRIVE_GARDER_JOURS jours, et pour
+    # toujours les 1ers du mois. 0 = on ne supprime jamais rien.
+    if [ "$DRIVE_GARDER_JOURS" -gt 0 ] 2>/dev/null; then
+      rclone delete "$DRIVE_DESTINATION" --min-age "${DRIVE_GARDER_JOURS}d" "${RCLONE_OPTIONS[@]}" \
+        --filter "- *-01.*" \
+        --filter "+ /donnees-*.dump" --filter "+ /comptes-*.dump" \
+        --filter "+ /fichiers-*.tar.gz" --filter "+ /manifeste-*.txt" \
+        --filter "- *" 2>>"$JOURNAL" \
+        || dire "drive : le menage a echoue, sans gravite (voir ci-dessus)"
+    fi
+  else
+    PROBLEMES+=("la copie vers Google Drive a echoue")
+    dire "drive : echec de l'envoi (voir ci-dessus)"
+  fi
+else
+  dire "drive : ignore (DRIVE_DESTINATION non renseigne) - les sauvegardes ne sont QUE sur ce VPS"
+fi
 
 DUREE=$(( $(date +%s) - DEBUT ))
 TOTAL="$(du -sh "$DESTINATION" | cut -f1)"
