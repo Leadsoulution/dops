@@ -61,6 +61,7 @@ export const APP_SECTIONS: AppSection[] = [
   { key: "fournisseurs", label: "Fournisseurs", href: "/fournisseurs", group: "OPERATIONS" },
   { key: "villes", label: "Villes de livraison", href: "/villes", group: "DONNEES MAITRES" },
   { key: "finance", label: "Finance", href: "/finance", group: "GESTION" },
+  { key: "simulator", label: "Simulator", href: "/simulator", group: "GESTION" },
   {
     key: "multi-agents",
     label: "Systeme multi-agents",
