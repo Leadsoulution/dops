@@ -4,6 +4,74 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { lireNombre, type MarchePerso } from "@/lib/simulateur";
 
+const BOUTON = "cursor-pointer rounded-[8.4px] py-2 text-xs transition-colors";
+
+/** Le cadre commun aux deux fenetres du simulateur. */
+function Fenetre({
+  titre,
+  onFermer,
+  onValider,
+  children,
+  bouton,
+}: {
+  titre: string;
+  onFermer: () => void;
+  onValider: () => void;
+  children: React.ReactNode;
+  bouton: React.ReactNode;
+}) {
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onFermer();
+    };
+    document.addEventListener("keydown", touche);
+    return () => document.removeEventListener("keydown", touche);
+  }, [onFermer]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-[2px]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onFermer();
+      }}
+    >
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={titre}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onValider();
+        }}
+        className="flex w-full max-w-md flex-col gap-4 rounded-[11px] border border-(--bord) bg-(--carte) p-6"
+      >
+        <div className="flex items-center justify-between border-b border-(--bord) pb-2">
+          <h3 className="text-base font-bold text-(--titre)">{titre}</h3>
+          <button
+            type="button"
+            onClick={onFermer}
+            aria-label="Close"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[5.6px] text-slate-400 hover:bg-(--champ)"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {children}
+        <div className="flex justify-end gap-2.5 border-t border-(--bord) pt-4">
+          <button
+            type="button"
+            onClick={onFermer}
+            className={`${BOUTON} border border-(--bord) px-4 font-semibold text-(--libelle) hover:bg-(--champ)`}
+          >
+            Cancel
+          </button>
+          {bouton}
+        </div>
+      </form>
+    </div>
+  );
+}
+
 /** Ajoute au simulateur un pays qui n'est pas dans la liste. */
 export default function SimulatorMarketModal({
   onAjouter,
@@ -16,102 +84,109 @@ export default function SimulatorMarketModal({
   const [code, setCode] = useState("");
   const [taux, setTaux] = useState("");
 
-  useEffect(() => {
-    const touche = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onFermer();
-    };
-    document.addEventListener("keydown", touche);
-    return () => document.removeEventListener("keydown", touche);
-  }, [onFermer]);
-
   const brut = code.trim().toUpperCase();
   const devise = brut === "$" ? "USD" : brut;
-  const tauxLu = devise === "USD" ? 1 : lireNombre(taux);
+  const enDollar = devise === "USD";
+  const tauxLu = enDollar ? 1 : lireNombre(taux);
   const valide = nom.trim() !== "" && devise !== "" && tauxLu > 0;
+
+  const cadre =
+    "flex items-center rounded-[8.4px] border border-(--bord) bg-(--champ) px-3 py-2 focus-within:border-(--bleu)";
   const champ =
-    "w-full rounded-lg border border-gray-300 px-3 py-2 text-[13px] text-gray-700 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none disabled:bg-gray-50";
+    "w-full bg-transparent text-xs font-semibold text-(--texte) outline-none placeholder:font-normal placeholder:text-slate-400 disabled:opacity-50";
+  const libelle = "mb-1.5 block text-xs font-semibold text-(--libelle)";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titre-marche"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (valide) onAjouter({ nom: nom.trim(), devise, taux: tauxLu });
-        }}
-        className="w-full max-w-sm rounded-xl bg-white shadow-2xl"
-      >
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <h2 id="titre-marche" className="text-h2 font-semibold text-gray-900">
-            Autre marche
-          </h2>
-          <button
-            type="button"
-            onClick={onFermer}
-            aria-label="Fermer"
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="space-y-3 px-5 py-4">
-          <label className="block">
-            <span className="mb-1 block text-[12.5px] text-gray-600">Nom du marche</span>
+    <Fenetre
+      titre="Custom Market"
+      onFermer={onFermer}
+      onValider={() => {
+        if (valide) onAjouter({ nom: nom.trim(), devise, taux: tauxLu });
+      }}
+      bouton={
+        <button
+          type="submit"
+          disabled={!valide}
+          className={`${BOUTON} bg-(--bleu) px-5 font-bold text-white hover:bg-[#0152d1] disabled:cursor-not-allowed disabled:opacity-40`}
+        >
+          Add Market
+        </button>
+      }
+    >
+      <div className="space-y-4">
+        <label className="block">
+          <span className={libelle}>Market name</span>
+          <span className={cadre}>
             <input
               autoFocus
               value={nom}
               onChange={(e) => setNom(e.target.value)}
               maxLength={40}
-              placeholder="Emirats arabes unis"
+              placeholder="e.g. United Arab Emirates"
               className={champ}
             />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-[12.5px] text-gray-600">Devise</span>
+          </span>
+        </label>
+        <label className="block">
+          <span className={libelle}>Currency ($, €, AED, SAR...)</span>
+          <span className={cadre}>
             <input
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
               maxLength={3}
-              placeholder="AED"
+              placeholder="e.g. AED"
               className={champ}
             />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-[12.5px] text-gray-600">
-              Combien de {devise || "cette devise"} pour 1 USD ?
+          </span>
+        </label>
+        <label className="block">
+          <span className={libelle}>Exchange rate for 1 USD</span>
+          <span className={cadre}>
+            <span className="mr-2 min-w-7 text-xs font-bold text-slate-400">
+              {enDollar ? "$" : devise || "---"}
             </span>
             <input
-              value={devise === "USD" ? "1" : taux}
+              value={enDollar ? "1" : taux}
               onChange={(e) => setTaux(e.target.value.replace(/[^0-9.,]/g, ""))}
-              disabled={devise === "USD"}
+              disabled={enDollar}
               inputMode="decimal"
-              placeholder="3,67"
+              placeholder="e.g. 3.67"
               className={champ}
             />
-          </label>
-          <p className="text-[12px] text-gray-500">
-            Les frais de ce marche partent de zero. Vous les saisirez ensuite.
-          </p>
-        </div>
-        <div className="flex justify-end gap-2.5 px-5 pb-4">
-          <button
-            type="button"
-            onClick={onFermer}
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Annuler
-          </button>
-          <button
-            type="submit"
-            disabled={!valide}
-            className="rounded-lg bg-gray-900 px-4 py-2 text-[13px] font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-          >
-            Ajouter
-          </button>
-        </div>
-      </form>
-    </div>
+          </span>
+        </label>
+      </div>
+    </Fenetre>
+  );
+}
+
+/** Retirer un marche efface aussi ses frais saisis : on demande avant. */
+export function SimulatorDeleteModal({
+  nom,
+  onSupprimer,
+  onFermer,
+}: {
+  nom: string;
+  onSupprimer: () => void;
+  onFermer: () => void;
+}) {
+  return (
+    <Fenetre
+      titre="Delete custom market?"
+      onFermer={onFermer}
+      onValider={onSupprimer}
+      bouton={
+        <button
+          type="submit"
+          className={`${BOUTON} bg-[#dc2626] px-5 font-bold text-white hover:bg-[#b91c1c]`}
+        >
+          Delete
+        </button>
+      }
+    >
+      <p className="py-1 text-xs leading-relaxed text-(--libelle)">
+        {nom} will be deleted, along with all the fees you entered for it.
+      </p>
+    </Fenetre>
   );
 }

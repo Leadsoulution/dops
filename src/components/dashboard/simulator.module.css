@@ -1,0 +1,240 @@
+/*
+ * L'habillage du simulateur, volontairement distinct du reste de
+ * l'application : il suit la page que l'equipe utilisait avant.
+ * Toutes les couleurs passent par des variables posees sur `.page`,
+ * ce qui suffit au mode sombre sans rien doubler dans les composants.
+ */
+.page {
+  --fond: #f7fbff;
+  --carte: #ffffff;
+  --champ: #f4f6f8;
+  --champ-survol: #e2e8f0;
+  --bord: #d2dce6;
+  --ligne: #f1f5f9;
+  --titre: #0f172a;
+  --texte: #1e293b;
+  --libelle: #475569;
+  --gris: #64748b;
+  --pale: #94a3b8;
+  --bleu: #0265ff;
+  --piste: #b8c9e0;
+  --entete: rgba(247, 251, 255, 0.6);
+  --entete-defile: rgba(227, 239, 250, 0.82);
+  --info-fond: #eff6ff;
+  --info-bord: #bfdbfe;
+  --info-texte: #2563eb;
+  --info-fort: #1d4ed8;
+  --bascule: #1d1f23;
+  color: var(--texte);
+  background-color: var(--fond);
+}
+
+.page[data-sombre="true"] {
+  --fond: #090c12;
+  --carte: #0f172a;
+  --champ: #1e293b;
+  --champ-survol: #334155;
+  --bord: #334155;
+  --ligne: rgba(30, 41, 59, 0.8);
+  --titre: #ffffff;
+  --texte: #f1f5f9;
+  --libelle: #cbd5e1;
+  --gris: #94a3b8;
+  --pale: #64748b;
+  --piste: #475569;
+  --entete: rgba(9, 12, 18, 0.6);
+  --entete-defile: rgba(15, 23, 42, 0.85);
+  --info-fond: rgba(23, 37, 84, 0.6);
+  --info-bord: #1e40af;
+  --info-texte: #60a5fa;
+  --info-fort: #bfdbfe;
+  --bascule: #2a2e37;
+  color-scheme: dark;
+}
+
+/* --- Les quatre niveaux de rentabilite --- */
+
+.page[data-niveau="perte"] {
+  --haut: #ff5c5c;
+  --bas: #b01e1e;
+  --avis-fond: rgba(239, 68, 68, 0.08);
+  --avis-bord: rgba(239, 68, 68, 0.22);
+  --avis-fort: #dc2626;
+  --avis-doux: #ef4444;
+}
+.page[data-niveau="faible"] {
+  --haut: #ffa63d;
+  --bas: #c45a00;
+  --avis-fond: rgba(249, 115, 22, 0.08);
+  --avis-bord: rgba(249, 115, 22, 0.24);
+  --avis-fort: #c2410c;
+  --avis-doux: #ea580c;
+}
+.page[data-niveau="saine"] {
+  --haut: #408ff3;
+  --bas: #0265ff;
+  --avis-fond: rgba(2, 101, 255, 0.06);
+  --avis-bord: rgba(2, 101, 255, 0.2);
+  --avis-fort: #0265ff;
+  --avis-doux: #3b82f6;
+}
+.page[data-niveau="excellente"] {
+  --haut: #22c55e;
+  --bas: #047857;
+  --avis-fond: rgba(34, 197, 94, 0.08);
+  --avis-bord: rgba(34, 197, 94, 0.24);
+  --avis-fort: #047857;
+  --avis-doux: #16a34a;
+}
+.page[data-sombre="true"][data-niveau="perte"] {
+  --avis-fond: rgba(239, 68, 68, 0.13);
+  --avis-bord: rgba(239, 68, 68, 0.35);
+  --avis-fort: #f87171;
+  --avis-doux: #fca5a5;
+}
+.page[data-sombre="true"][data-niveau="faible"] {
+  --avis-fond: rgba(249, 115, 22, 0.13);
+  --avis-bord: rgba(249, 115, 22, 0.35);
+  --avis-fort: #fb923c;
+  --avis-doux: #fdba74;
+}
+.page[data-sombre="true"][data-niveau="saine"] {
+  --chiffre-haut: #a3ccff;
+  --chiffre-bas: #226df6;
+  --avis-fond: rgba(2, 101, 255, 0.14);
+  --avis-bord: rgba(2, 101, 255, 0.35);
+  --avis-fort: #60a5fa;
+  --avis-doux: #93c5fd;
+}
+.page[data-sombre="true"][data-niveau="excellente"] {
+  --chiffre-haut: #86efac;
+  --chiffre-bas: #15803d;
+  --avis-fond: rgba(34, 197, 94, 0.13);
+  --avis-bord: rgba(34, 197, 94, 0.35);
+  --avis-fort: #4ade80;
+  --avis-doux: #86efac;
+}
+
+.degrade {
+  background: linear-gradient(180deg, var(--haut), var(--bas));
+}
+
+/* Sur chaque morceau et non sur l'ensemble : l'opacite de la devise ne
+   s'applique pas a un texte decoupe dans le fond de son parent. */
+.chiffre > span {
+  background: linear-gradient(
+    180deg,
+    var(--chiffre-haut, var(--haut)),
+    var(--chiffre-bas, var(--bas))
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* --- Survol des trois cartes de resultat --- */
+
+.resultatTexte,
+.resultatIcone {
+  transition: transform 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.resultatTexte {
+  transform-origin: left center;
+}
+.resultatIcone {
+  transform: translateY(-50%);
+}
+.resultat:hover .resultatTexte {
+  transform: scale(1.04);
+  transition-duration: 0.5s;
+}
+.resultat:hover .resultatIcone {
+  transform: translateY(-50%) scale(1.1) rotate(6deg);
+  transition-duration: 0.5s;
+}
+
+/* --- Curseur --- */
+
+.curseur {
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--bleu) var(--part),
+    var(--piste) var(--part)
+  );
+}
+.curseur::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 17px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid var(--bleu);
+}
+.curseur::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 11px;
+  height: 17px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid var(--bleu);
+}
+.curseur:focus-visible {
+  outline: 2px solid var(--bleu);
+  outline-offset: 5px;
+}
+
+/* --- Animations --- */
+
+.onde {
+  animation: onde 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes onde {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.trait {
+  animation: trait 0.12s ease-out backwards;
+}
+.trait line {
+  transition:
+    stroke 0.35s ease,
+    opacity 0.15s ease;
+}
+@keyframes trait {
+  from {
+    opacity: 0;
+  }
+}
+
+.appel {
+  animation: appel 1s ease-in-out 3;
+}
+@keyframes appel {
+  50% {
+    border-color: var(--bleu);
+    box-shadow: 0 0 0 4px rgba(2, 101, 255, 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onde,
+  .trait,
+  .appel {
+    animation: none;
+  }
+  .resultatTexte,
+  .resultatIcone {
+    transition: none;
+  }
+}

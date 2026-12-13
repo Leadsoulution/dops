@@ -37,7 +37,6 @@ export type Marche = {
   cle: string;
   nom: string;
   /** Deux lettres affichees devant le nom. */
-  sigle: string;
   /** La devise du pays, celle du bouton de bascule. */
   devise: string;
   /** La devise dans laquelle frais et prix sont gardes. */
@@ -72,15 +71,7 @@ const FRAIS_GOLFE: Frais = {
 /** Les frais ci-dessous sont un point de depart : tous se modifient a l'ecran. */
 export const MARCHES: Marche[] = [
   {
-    cle: "ma", nom: "Maroc", sigle: "MA", devise: "MAD", reference: "MAD", enUsd: false,
-    frais: {
-      appelLead: 3, appelConfirme: 0, appelLivre: 15,
-      envoiLivre: 35, envoiRetourne: 0, preparation: 10, codPct: 0,
-    },
-    vente: vente(30, 30, 299),
-  },
-  {
-    cle: "lb", nom: "Liban", sigle: "LB", devise: "USD", reference: "USD", enUsd: false,
+    cle: "lb", nom: "Lebanon", devise: "USD", reference: "USD", enUsd: false,
     frais: {
       appelLead: 0.1, appelConfirme: 0, appelLivre: 0,
       envoiLivre: 8.5, envoiRetourne: 0, preparation: 0, codPct: 5,
@@ -88,11 +79,19 @@ export const MARCHES: Marche[] = [
     vente: vente(3, 3, 29.99),
   },
   {
-    cle: "sa", nom: "Arabie saoudite", sigle: "SA", devise: "SAR", reference: "USD", enUsd: true,
+    cle: "ma", nom: "Morocco", devise: "MAD", reference: "MAD", enUsd: false,
+    frais: {
+      appelLead: 3, appelConfirme: 0, appelLivre: 15,
+      envoiLivre: 35, envoiRetourne: 0, preparation: 10, codPct: 0,
+    },
+    vente: vente(30, 30, 299),
+  },
+  {
+    cle: "sa", nom: "Saudi Arabia", devise: "SAR", reference: "USD", enUsd: true,
     frais: FRAIS_GOLFE, vente: vente(3, 3, 39),
   },
   {
-    cle: "om", nom: "Oman", sigle: "OM", devise: "OMR", reference: "USD", enUsd: true,
+    cle: "om", nom: "Oman", devise: "OMR", reference: "USD", enUsd: true,
     frais: FRAIS_GOLFE, vente: vente(3, 3, 39),
   },
 ];
@@ -106,7 +105,6 @@ export function marchePerso(p: MarchePerso): Marche {
   return {
     cle: CLE_PERSO,
     nom: p.nom,
-    sigle: p.nom.slice(0, 2).toUpperCase(),
     devise: p.devise,
     reference: p.devise,
     enUsd: false,
@@ -185,6 +183,24 @@ export function simuler(v: Vente, f: Frais) {
     /** Le cout par lead au-dela duquel on perd de l'argent. */
     coutLeadMax: leads > 0 ? (benefice + pub) / (leads * multiplicateurTva) : 0,
   };
+}
+
+/**
+ * Partage `total` traits entre des valeurs, en proportion. Rend, pour
+ * chaque trait, l'indice de sa valeur ; vide si tout est a zero.
+ *
+ * Une valeur non nulle garde toujours au moins un trait : un petit cout
+ * doit rester visible. Le plus gros absorbe la difference.
+ */
+export function repartir(valeurs: number[], total: number): number[] {
+  const somme = valeurs.reduce((s, v) => s + positif(v), 0);
+  if (somme <= 0) return [];
+  const parts = valeurs.map((v) =>
+    positif(v) > 0 ? Math.max(1, Math.round((v / somme) * total)) : 0
+  );
+  const plusGros = parts.indexOf(Math.max(...parts));
+  parts[plusGros] += total - parts.reduce((s, n) => s + n, 0);
+  return parts.flatMap((n, i) => Array<number>(n).fill(i));
 }
 
 export type Resultat = ReturnType<typeof simuler>;

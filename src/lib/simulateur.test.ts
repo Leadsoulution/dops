@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ETAT_INITIAL, MARCHES, convertir, lireNombre, marchePerso, niveauRoi,
-  pointFaible, relireEtat, scenarioDe, simuler,
+  pointFaible, relireEtat, repartir, scenarioDe, simuler,
 } from "./simulateur";
 
 const maroc = MARCHES.find((m) => m.cle === "ma")!;
@@ -107,4 +107,12 @@ describe("ce que le navigateur a garde", () => {
     expect(e.marche).toBe("perso");
     expect(scenarioDe(e, marchePerso(perso)).frais.envoiLivre).toBe(0);
   });
+});
+
+it("partage les traits de l'anneau sans en perdre", () => {
+  const t = repartir([3000, 1, 0, 600, 0, 1080], 100);
+  expect(t).toHaveLength(100);
+  expect(t.filter((i) => i === 1)).toHaveLength(1);
+  expect(t).not.toContain(2);
+  expect(repartir([0, 0], 100)).toEqual([]);
 });

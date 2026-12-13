@@ -1,25 +1,33 @@
 "use client";
 
+import Image from "next/image";
+import { Inter } from "next/font/google";
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle,
+  Banknote,
   Calculator,
+  ChartPie,
   CircleAlert,
   CircleCheck,
-  Plus,
-  RotateCcw,
+  Info,
+  Moon,
+  Rocket,
+  Sun,
   Trash2,
   TrendingUp,
+  TriangleAlert,
 } from "lucide-react";
 import {
   Anneau,
   Carte,
   ChampNombre,
   Curseur,
-  Indicateur,
+  Resultat,
   pourChamp,
+  type Montant,
 } from "./simulator-ui";
-import SimulatorMarketModal from "./SimulatorMarketModal";
+import SimulatorMarketModal, { SimulatorDeleteModal } from "./SimulatorMarketModal";
+import css from "./simulator.module.css";
 import {
   CLE_PERSO,
   ETAT_INITIAL,
@@ -41,94 +49,69 @@ import {
   type Vente,
 } from "@/lib/simulateur";
 
+const inter = Inter({ subsets: ["latin"] });
+
 const CLE_ETAT = "simulator:etat";
 const CLE_TAUX = "simulator:taux";
+const CLE_SOMBRE = "simulator:sombre";
 const UN_JOUR = 24 * 60 * 60 * 1000;
 
-const NIVEAUX: Record<
-  Niveau,
-  { titre: string; cadre: string; chiffre: string; Icone: typeof CircleCheck }
-> = {
-  perte: {
-    titre: "Vous perdez de l'argent",
-    cadre: "border-red-200 bg-red-50 text-red-700",
-    chiffre: "text-red-600",
-    Icone: AlertTriangle,
-  },
-  faible: {
-    titre: "Marge faible",
-    cadre: "border-orange-200 bg-orange-50 text-orange-700",
-    chiffre: "text-orange-600",
-    Icone: CircleAlert,
-  },
-  saine: {
-    titre: "Marge saine",
-    cadre: "border-blue-200 bg-blue-50 text-blue-700",
-    chiffre: "text-blue-600",
-    Icone: CircleCheck,
-  },
-  excellente: {
-    titre: "Pret a augmenter le budget",
-    cadre: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    chiffre: "text-emerald-600",
-    Icone: TrendingUp,
-  },
+const NIVEAUX: Record<Niveau, { titre: string; Icone: typeof CircleCheck }> = {
+  perte: { titre: "Loss alert", Icone: TriangleAlert },
+  faible: { titre: "Weak margin", Icone: CircleAlert },
+  saine: { titre: "Healthy margin", Icone: CircleCheck },
+  excellente: { titre: "Scaling opportunity", Icone: TrendingUp },
 };
 
 const CONSEILS: Record<Levier, [string, string]> = {
   confirmation: [
-    "Point faible : le taux de confirmation.",
-    "Affichez le prix et le paiement a la livraison des la publicite, et rappelez les clients plus vite.",
+    "Weakest point: confirmation rate.",
+    "Show the price and cash on delivery in the ad itself, and call new leads faster.",
   ],
   livraison: [
-    "Point faible : le taux de livraison.",
-    "Verifiez l'adresse au telephone et annoncez le delai avant l'envoi.",
+    "Weakest point: delivery rate.",
+    "Check the address on the call and announce the delivery day before shipping.",
   ],
   coutLead: [
-    "Point faible : le cout par lead.",
-    "Essayez d'autres videos et d'autres audiences pour le faire baisser.",
+    "Weakest point: ad cost per lead.",
+    "Try other videos and other audiences to bring it down.",
   ],
   prixVente: [
-    "Point faible : le prix de vente.",
-    "Augmentez-le un peu, ou proposez un lot de plusieurs pieces.",
+    "Weakest point: selling price.",
+    "Increase it slightly, or offer a pack of several pieces.",
   ],
   coutProduit: [
-    "Point faible : le cout du produit.",
-    "Negociez avec le fournisseur ou cherchez-en un moins cher.",
+    "Weakest point: product cost.",
+    "Ask your supplier for a better price or look for a cheaper one.",
   ],
 };
 
 const RACCOURCIS = {
-  leads: [["Test", 100], ["Validation", 300], ["Lancement", 700]],
-  stock: [["Petit lot", 100], ["Lot moyen", 200], ["Gros lot", 400]],
+  leads: [["Test", 100], ["Validate", 300], ["Scale", 700]],
+  stock: [["Starter", 100], ["Standard", 200], ["Bulk", 400]],
 } as const;
 
-const FRAIS: { titre: string; champs: [keyof Frais, string][] }[] = [
-  {
-    titre: "Centre d'appel",
-    champs: [
-      ["appelLead", "Par lead"],
-      ["appelConfirme", "Par confirmee"],
-      ["appelLivre", "Par livree"],
-    ],
-  },
-  {
-    titre: "Livraison",
-    champs: [
-      ["envoiLivre", "Colis livre"],
-      ["envoiRetourne", "Colis retourne"],
-    ],
-  },
-  {
-    titre: "Autres frais",
-    champs: [
-      ["preparation", "Preparation"],
-      ["codPct", "Commission COD"],
-    ],
-  },
+/** Une rangee de la carte des frais par ligne. */
+const FRAIS: [keyof Frais, string][][] = [
+  [
+    ["appelLead", "Call Center Lead"],
+    ["appelConfirme", "Call Center Confirmed"],
+    ["appelLivre", "Call Center Delivered"],
+  ],
+  [
+    ["envoiLivre", "Shipping Delivered"],
+    ["envoiRetourne", "Shipping Returned"],
+  ],
+  [
+    ["preparation", "Fulfillment"],
+    ["codPct", "COD Fee"],
+  ],
 ];
 
-const entier = (n: number) => Math.round(n).toLocaleString("fr-FR");
+const entier = (n: number) => Math.round(n).toLocaleString("en-US");
+
+const BOUTON_ENTETE =
+  "flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-[5.6px] border border-(--bord) bg-(--champ) transition-colors hover:bg-(--champ-survol)";
 
 /**
  * Simulateur de rentabilite.
@@ -140,8 +123,14 @@ const entier = (n: number) => Math.round(n).toLocaleString("fr-FR");
 export default function SimulatorPage() {
   const [etat, setEtat] = useState<Etat>(ETAT_INITIAL);
   const [pret, setPret] = useState(false);
-  const [releve, setReleve] = useState<Record<string, number> | null>(null);
-  const [ajout, setAjout] = useState(false);
+  const [releve, setReleve] = useState<{ taux: Record<string, number>; le: number } | null>(
+    null
+  );
+  const [fenetre, setFenetre] = useState<"ajout" | "retrait" | null>(null);
+  /** Rappelle de saisir les frais d'un marche qui vient d'etre ajoute. */
+  const [rappel, setRappel] = useState(false);
+  const [sombre, setSombre] = useState(false);
+  const [defile, setDefile] = useState(false);
 
   useEffect(() => {
     let annule = false;
@@ -151,13 +140,14 @@ export default function SimulatorPage() {
       let garde: { taux?: Record<string, number>; le?: number } = {};
       try {
         setEtat(relireEtat(localStorage.getItem(CLE_ETAT)));
+        setSombre(localStorage.getItem(CLE_SOMBRE) === "1");
         garde = JSON.parse(localStorage.getItem(CLE_TAUX) ?? "{}") ?? {};
       } catch {
         /* Memoire indisponible : on part des valeurs de depart. */
       }
       setPret(true);
       if (garde.taux && garde.le && Date.now() - garde.le < UN_JOUR) {
-        setReleve(garde.taux);
+        setReleve({ taux: garde.taux, le: garde.le });
         return;
       }
       try {
@@ -169,8 +159,9 @@ export default function SimulatorPage() {
         for (const devise of Object.keys(TAUX_SECOURS)) {
           if (corps.rates[devise] > 0) taux[devise] = corps.rates[devise];
         }
-        setReleve(taux);
-        localStorage.setItem(CLE_TAUX, JSON.stringify({ taux, le: Date.now() }));
+        const lu = { taux, le: Date.now() };
+        setReleve(lu);
+        localStorage.setItem(CLE_TAUX, JSON.stringify(lu));
       } catch {
         /* Sans reponse, les taux de secours suffisent. */
       }
@@ -185,30 +176,35 @@ export default function SimulatorPage() {
     if (!pret) return;
     try {
       localStorage.setItem(CLE_ETAT, JSON.stringify(etat));
+      localStorage.setItem(CLE_SOMBRE, sombre ? "1" : "0");
     } catch {
       /* Memoire pleine ou refusee : la page marche quand meme. */
     }
-  }, [etat, pret]);
+  }, [etat, pret, sombre]);
 
   const marches = marchesDe(etat);
   const marche = marches.find((m) => m.cle === etat.marche) ?? MARCHES[0];
   const scenario = scenarioDe(etat, marche);
   const { vente, frais } = scenario;
 
-  const taux: Record<string, number> = { ...TAUX_SECOURS, ...releve };
+  const taux: Record<string, number> = { ...TAUX_SECOURS, ...releve?.taux };
   if (etat.perso && marche.cle === CLE_PERSO) taux[etat.perso.devise] = etat.perso.taux;
 
   const devise = scenario.enUsd ? "USD" : marche.devise;
   const versEcran = (n: number) => convertir(n, marche.reference, devise, taux);
   const versReference = (n: number) => convertir(n, devise, marche.reference, taux);
-  const argent = (n: number) => {
+  const symbole = devise === "USD" ? "$" : devise;
+  const decouper = (n: number): Montant => {
     const v = versEcran(n);
-    // Evite "-0,00" quand l'arrondi tombe a zero.
-    const net = Math.abs(v) < 0.005 ? 0 : v;
-    return `${net.toLocaleString("fr-FR", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })} ${devise}`;
+    const [ent, dec] = Math.abs(v)
+      .toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      .split(".");
+    // Evite "-0.00" quand l'arrondi tombe a zero.
+    return { signe: v <= -0.005 ? "-" : "", symbole, entier: ent, decimales: `.${dec}` };
+  };
+  const argent = (n: number) => {
+    const m = decouper(n);
+    return `${m.signe}${m.symbole} ${m.entier}${m.decimales}`;
   };
 
   function changer(morceau: Partial<Scenario>) {
@@ -221,7 +217,10 @@ export default function SimulatorPage() {
     }));
   }
   const changerVente = (v: Partial<Vente>) => changer({ vente: { ...vente, ...v } });
-  const changerFrais = (f: Partial<Frais>) => changer({ frais: { ...frais, ...f } });
+  const changerFrais = (f: Partial<Frais>) => {
+    changer({ frais: { ...frais, ...f } });
+    setRappel(false);
+  };
 
   function ajouterMarche(p: MarchePerso) {
     setEtat((e) => {
@@ -229,7 +228,8 @@ export default function SimulatorPage() {
       delete scenarios[CLE_PERSO];
       return { marche: CLE_PERSO, perso: p, scenarios };
     });
-    setAjout(false);
+    setFenetre(null);
+    setRappel(true);
   }
   function retirerMarche() {
     setEtat((e) => {
@@ -241,18 +241,20 @@ export default function SimulatorPage() {
         scenarios,
       };
     });
+    setFenetre(null);
+    setRappel(false);
   }
 
   const r = simuler(vente, frais);
   const niveau = niveauRoi(r.roi);
-  const style = NIVEAUX[niveau];
+  const { titre: titreNiveau, Icone: IconeNiveau } = NIVEAUX[niveau];
   const levier = pointFaible(vente, frais);
   const conseil: [string, string] =
     niveau === "excellente"
-      ? ["Aucun point faible.", "Augmentez le budget petit a petit et surveillez les resultats."]
+      ? ["No weak point.", "Raise the budget step by step and keep watching your numbers."]
       : levier
         ? CONSEILS[levier]
-        : ["", "Saisissez vos chiffres pour recevoir un conseil."];
+        : ["", "Fill in your numbers to receive advice."];
 
   const fraisModifies = (Object.keys(frais) as (keyof Frais)[]).some(
     (k) => frais[k] !== marche.frais[k]
@@ -261,429 +263,529 @@ export default function SimulatorPage() {
   const confirmees = Math.round(r.confirmees);
   const livrees = Math.round(r.livrees);
   const retournees = Math.max(0, confirmees - livrees);
+  const tauxManuel = marche.cle === CLE_PERSO;
+  const tauxMarche = taux[marche.devise] ?? 1;
 
-  const fois = (nombre: number, prix: number) => `(${entier(nombre)} x ${argent(prix)})`;
+  const fois = (nombre: number, prix: number) => `(${entier(nombre)} × ${argent(prix)})`;
   const postes: {
     nom: string;
+    formule?: string;
     total: number;
     couleur: string;
-    details?: [string, number][];
+    details?: [string, string, number][];
   }[] = [
     {
-      nom: "Publicite",
+      nom: "Total Ad Spend",
       total: r.pub,
       couleur: "#3b82f6",
       details: [
-        [`Budget ${fois(r.leads, vente.coutLead)}`, r.pubHt],
-        [`TVA (${pourChamp(vente.tvaPubPct)} %)`, r.pubTva],
+        ["Ad Spend", fois(r.leads, vente.coutLead), r.pubHt],
+        ["Ads VAT", `(${pourChamp(vente.tvaPubPct)}%)`, r.pubTva],
       ],
     },
     {
-      nom: "Centre d'appel",
+      nom: "Call Center",
       total: r.appels,
       couleur: "#f59e0b",
       details: [
-        [`Leads ${fois(r.leads, frais.appelLead)}`, r.appelLead],
-        [`Confirmees ${fois(confirmees, frais.appelConfirme)}`, r.appelConfirme],
-        [`Livrees ${fois(livrees, frais.appelLivre)}`, r.appelLivre],
+        ["Call Center Lead", fois(r.leads, frais.appelLead), r.appelLead],
+        ["Call Center Confirmed", fois(confirmees, frais.appelConfirme), r.appelConfirme],
+        ["Call Center Delivered", fois(livrees, frais.appelLivre), r.appelLivre],
       ],
     },
     {
-      nom: "Livraison",
+      nom: "Shipping",
       total: r.envois,
-      couleur: "#059669",
+      couleur: "#0c9668",
       details: [
-        [`Livres ${fois(livrees, frais.envoiLivre)}`, r.envoiLivre],
-        [`Retournes ${fois(retournees, frais.envoiRetourne)}`, r.envoiRetourne],
+        ["Shipping Delivered", fois(livrees, frais.envoiLivre), r.envoiLivre],
+        ["Shipping Returned", fois(retournees, frais.envoiRetourne), r.envoiRetourne],
       ],
     },
     {
-      nom: `Preparation ${fois(confirmees, frais.preparation)}`,
+      nom: "Fulfillment",
+      formule: fois(confirmees, frais.preparation),
       total: r.preparation,
-      couleur: "#06b6d4",
+      couleur: "#02d2f5",
     },
     {
-      nom: `Commission COD (${pourChamp(frais.codPct)} %)`,
+      nom: "COD Fee",
+      formule: `(${pourChamp(frais.codPct)}%)`,
       total: r.cod,
       couleur: "#8b5cf6",
     },
     {
-      nom: `Produit ${fois(livrees, vente.coutProduit)}`,
+      nom: "Product",
+      formule: fois(livrees, vente.coutProduit),
       total: r.produit,
       couleur: "#ec4899",
     },
   ];
 
   return (
-    <div className="scrollbar-hide flex-1 overflow-y-auto bg-gray-50 px-4 py-4 lg:px-6 lg:py-5">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100">
-            <Calculator className="h-4 w-4 text-gray-600" />
-          </div>
-          <div>
-            <h1 className="text-h1 font-semibold text-gray-900">Simulator</h1>
-            <p className="text-[13px] text-gray-500">
-              Estimez le benefice d&apos;un produit avant de le lancer
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {marche.devise !== "USD" && (
-            <>
-              <span className="text-[12px] text-gray-500">
-                1 USD ={" "}
-                {(taux[marche.devise] ?? 1).toLocaleString("fr-FR", {
-                  maximumFractionDigits: 4,
-                })}{" "}
-                {marche.devise}{" "}
-                {marche.cle === CLE_PERSO ? (
-                  "(taux saisi)"
-                ) : releve ? (
-                  <a
-                    href="https://www.exchangerate-api.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-gray-400 hover:underline"
-                  >
-                    Rates By Exchange Rate API
-                  </a>
-                ) : (
-                  "(taux approximatif)"
-                )}
-              </span>
-              <div className="flex rounded-lg border border-gray-200 bg-white p-0.5">
-                {[false, true].map((enUsd) => (
-                  <button
-                    key={String(enUsd)}
-                    onClick={() => changer({ enUsd })}
-                    aria-pressed={scenario.enUsd === enUsd}
-                    className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium ${
-                      scenario.enUsd === enUsd
-                        ? "bg-gray-900 text-white"
-                        : "text-gray-600 hover:bg-gray-100"
-                    }`}
-                  >
-                    {enUsd ? "USD" : marche.devise}
-                  </button>
-                ))}
+    <div
+      className={`${css.page} ${inter.className} min-w-0 flex-1 overflow-y-auto`}
+      data-sombre={sombre}
+      data-niveau={niveau}
+      onScroll={(e) => setDefile(e.currentTarget.scrollTop > 15)}
+    >
+      {/* Les largeurs suivent la place laissee par la barre laterale, et
+          non celle de l'ecran : d'ou le conteneur. */}
+      <div className="@container">
+        <header
+          className="sticky top-0 z-10 border-b border-(--bord) backdrop-blur-md transition-colors duration-300"
+          style={{ backgroundColor: defile ? "var(--entete-defile)" : "var(--entete)" }}
+        >
+          <div className="mx-auto flex max-w-[1360px] flex-col justify-between gap-4 px-4 py-3 @2xl:flex-row @2xl:items-center @3xl:px-6">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[11px] bg-linear-to-b from-[#408ff3] to-[#0265ff]">
+                <Calculator className="h-7 w-7 text-white" />
               </div>
-            </>
-          )}
-          <button
-            onClick={() => changer({ vente: marche.vente })}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reinitialiser la vente
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(280px,1fr)_2fr]">
-        <div className="min-w-0 space-y-4">
-          <Carte titre="Vente">
-            <div className="space-y-4">
-              <Curseur
-                libelle="Taux de confirmation"
-                valeur={vente.confirmationPct}
-                onChange={(confirmationPct) => changerVente({ confirmationPct })}
-              />
-              <Curseur
-                libelle="Taux de livraison"
-                valeur={vente.livraisonPct}
-                onChange={(livraisonPct) => changerVente({ livraisonPct })}
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <ChampNombre
-                  libelle="Prix de vente"
-                  unite={devise}
-                  valeur={versEcran(vente.prixVente)}
-                  onChange={(n) => changerVente({ prixVente: versReference(n) })}
-                />
-                <ChampNombre
-                  libelle="Cout du produit"
-                  unite={devise}
-                  valeur={versEcran(vente.coutProduit)}
-                  onChange={(n) => changerVente({ coutProduit: versReference(n) })}
-                />
-                <ChampNombre
-                  libelle="Cout par lead"
-                  unite={devise}
-                  valeur={versEcran(vente.coutLead)}
-                  onChange={(n) => changerVente({ coutLead: versReference(n) })}
-                />
-                <ChampNombre
-                  libelle="TVA publicite"
-                  unite="%"
-                  valeur={vente.tvaPubPct}
-                  onChange={(tvaPubPct) => changerVente({ tvaPubPct })}
-                />
-              </div>
-              <p
-                className={`rounded-lg px-3 py-2 text-[12px] ${
-                  coutLeadTropHaut ? "bg-red-50 text-red-700" : "bg-gray-50 text-gray-600"
-                }`}
-              >
-                Cout par lead a ne pas depasser :{" "}
-                <span className="font-mono font-semibold">
-                  {r.coutLeadMax > 0.0001 ? argent(r.coutLeadMax) : "--"}
-                </span>
-              </p>
-
-              <div className="border-t border-gray-100 pt-4">
-                <div className="mb-3 grid grid-cols-2 gap-2">
-                  {(["leads", "stock"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      onClick={() => changerVente({ mode })}
-                      aria-pressed={vente.mode === mode}
-                      className={`rounded-lg border py-2 text-[12.5px] font-medium ${
-                        vente.mode === mode
-                          ? "border-gray-900 bg-gray-900 text-white"
-                          : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-                      }`}
-                    >
-                      {mode === "leads" ? "Par leads" : "Par stock"}
-                    </button>
-                  ))}
-                </div>
-                <ChampNombre
-                  libelle={vente.mode === "leads" ? "Nombre de leads" : "Pieces a vendre"}
-                  valeur={vente.volume}
-                  sansVirgule
-                  onChange={(volume) => changerVente({ volume })}
-                />
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {RACCOURCIS[vente.mode].map(([nom, volume]) => (
-                    <button
-                      key={nom}
-                      onClick={() => changerVente({ volume })}
-                      className="rounded-lg border border-gray-200 py-1.5 text-center hover:bg-gray-50"
-                    >
-                      <span className="block text-[11px] text-gray-500">{nom}</span>
-                      <span className="font-mono text-[12.5px] font-semibold text-gray-800">
-                        {volume}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-3 flex justify-between text-[12.5px] text-gray-600">
-                  {vente.mode === "leads" ? "Commandes livrees attendues" : "Leads necessaires"}
-                  <span className="font-mono font-semibold text-gray-900">
-                    {vente.mode === "leads"
-                      ? entier(r.livrees)
-                      : entier(Math.ceil(r.leads - 1e-9))}
-                  </span>
+              <div>
+                <h1 className="text-2xl leading-tight font-black tracking-tight text-(--titre)">
+                  Profit Simulator
+                </h1>
+                <p className="text-xs font-medium text-(--gris)">
+                  Estimate what a product will earn before you launch it.
                 </p>
               </div>
             </div>
-          </Carte>
 
-          <div className={`flex items-start gap-3 rounded-xl border p-4 ${style.cadre}`}>
-            <style.Icone className="mt-0.5 h-6 w-6 shrink-0" />
-            <div>
-              <p className="text-[14px] font-semibold">{style.titre}</p>
-              <p className="font-mono text-[13px]">
-                ROI{" "}
-                {r.roi.toLocaleString("fr-FR", {
-                  minimumFractionDigits: 1,
-                  maximumFractionDigits: 1,
-                })}{" "}
-                %
-              </p>
-              <p className="mt-1.5 text-[12.5px] leading-relaxed">
-                <strong className="font-semibold">{conseil[0]}</strong> {conseil[1]}
-              </p>
+            <div className="flex flex-wrap items-center justify-end gap-3 self-end @2xl:self-auto">
+              {marche.devise !== "USD" && (
+                <>
+                  <div className="group relative flex h-8 shrink-0 items-center gap-2 rounded-full border border-(--bord) bg-(--champ) px-3 text-xs whitespace-nowrap text-slate-400">
+                    <span className="relative flex h-2 w-2">
+                      {(tauxManuel || releve) && (
+                        <span className={`${css.onde} absolute inset-0 rounded-full bg-emerald-400`} />
+                      )}
+                      <span
+                        className={`relative h-2 w-2 rounded-full ${
+                          tauxManuel || releve ? "bg-emerald-500" : "bg-amber-400"
+                        }`}
+                      />
+                    </span>
+                    <span>
+                      $ = {marche.devise}{" "}
+                      <span className="font-medium text-(--libelle)">
+                        {tauxMarche.toFixed(tauxMarche < 1 ? 4 : 2)}
+                      </span>
+                    </span>
+                    <span className="pointer-events-none absolute top-full left-1/2 mt-1.5 -translate-x-1/2 rounded-[3px] bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      {tauxManuel
+                        ? "Manual rate"
+                        : releve
+                          ? `Updated ${new Date(releve.le).toLocaleString("en-GB", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}`
+                          : "Offline rate"}
+                    </span>
+                  </div>
+                  <div className="flex h-8 w-28 shrink-0 rounded-[5.6px] bg-(--bascule) p-0.5">
+                    {[false, true].map((enUsd) => (
+                      <button
+                        key={String(enUsd)}
+                        onClick={() => changer({ enUsd })}
+                        aria-pressed={scenario.enUsd === enUsd}
+                        className={`w-1/2 cursor-pointer rounded-[4.2px] text-xs transition-all duration-200 ${
+                          scenario.enUsd === enUsd
+                            ? "bg-white font-bold text-[#1D1F23]"
+                            : "font-medium text-white/90 hover:text-white"
+                        }`}
+                      >
+                        {enUsd ? "USD" : marche.devise}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <button
+                onClick={() => changer({ vente: marche.vente })}
+                className={`${BOUTON_ENTETE} px-2.5 text-[10px] font-medium text-(--libelle)`}
+              >
+                Reset Defaults
+              </button>
+              <button
+                onClick={() => setSombre((s) => !s)}
+                aria-label={sombre ? "Light theme" : "Dark theme"}
+                className={`${BOUTON_ENTETE} w-[34px] text-(--bleu)`}
+              >
+                {sombre ? (
+                  <Sun className="h-4 w-4 fill-current" />
+                ) : (
+                  <Moon className="h-4 w-4 fill-current" />
+                )}
+              </button>
             </div>
           </div>
-        </div>
+        </header>
 
-        <div className="min-w-0 space-y-4">
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.6fr_1fr]">
-            <Carte
-              titre="Frais"
-              action={
-                fraisModifies ? (
-                  <button
-                    onClick={() => changer({ frais: marche.frais })}
-                    className="flex items-center gap-1 text-[12px] font-medium text-blue-600 hover:underline"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Frais par defaut
-                  </button>
-                ) : (
-                  <span className="text-[12px] text-gray-400">Tous modifiables</span>
-                )
-              }
-            >
-              <div className="space-y-4">
-                {FRAIS.map((groupe) => (
-                  <fieldset key={groupe.titre}>
-                    <legend className="mb-1.5 text-[12.5px] font-semibold text-gray-700">
-                      {groupe.titre}
-                    </legend>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {groupe.champs.map(([cle, libelle]) => {
+        <main className="mx-auto max-w-[1360px] p-4 @3xl:p-6">
+          <div className="grid grid-cols-1 gap-3.5 @5xl:grid-cols-12">
+            <div className="flex min-w-0 flex-col gap-[11px] @5xl:col-span-4">
+              <Carte titre="Selling Parameters">
+                <div className="mt-4 space-y-4">
+                  <Curseur
+                    libelle="Confirmed Rate"
+                    valeur={vente.confirmationPct}
+                    onChange={(confirmationPct) => changerVente({ confirmationPct })}
+                  />
+                  <Curseur
+                    libelle="Delivered Rate"
+                    valeur={vente.livraisonPct}
+                    onChange={(livraisonPct) => changerVente({ livraisonPct })}
+                  />
+                  <ChampNombre
+                    libelle="Product Cost"
+                    avant={symbole}
+                    valeur={versEcran(vente.coutProduit)}
+                    onChange={(n) => changerVente({ coutProduit: versReference(n) })}
+                  />
+                  <div className="grid grid-cols-2 items-start gap-2">
+                    <div className="min-w-0">
+                      <ChampNombre
+                        libelle="Ad Cost (CPL)"
+                        avant={symbole}
+                        valeur={versEcran(vente.coutLead)}
+                        onChange={(n) => changerVente({ coutLead: versReference(n) })}
+                      />
+                      <p
+                        className={`mt-1 flex items-center gap-1 text-[11px] leading-[15px] whitespace-nowrap ${
+                          coutLeadTropHaut
+                            ? `font-medium ${sombre ? "text-[#ff5c5c]" : "text-red-600"}`
+                            : "text-(--gris)"
+                        }`}
+                      >
+                        <Info className="h-3 w-3 shrink-0" />
+                        Breakeven CPL: {r.coutLeadMax > 0.0001 ? argent(r.coutLeadMax) : "--"}
+                      </p>
+                    </div>
+                    <ChampNombre
+                      libelle="Ads VAT"
+                      apres="%"
+                      valeur={vente.tvaPubPct}
+                      onChange={(tvaPubPct) => changerVente({ tvaPubPct })}
+                    />
+                  </div>
+                  <ChampNombre
+                    libelle="Selling Price"
+                    avant={symbole}
+                    valeur={versEcran(vente.prixVente)}
+                    onChange={(n) => changerVente({ prixVente: versReference(n) })}
+                  />
+                </div>
+
+                <div className="mt-10 space-y-2.5 border-t border-(--bord) pt-6">
+                  <p className="text-xs font-medium text-(--libelle)">Volume Scenario</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["leads", "stock"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        onClick={() => changerVente({ mode })}
+                        aria-pressed={vente.mode === mode}
+                        className={`h-[42px] cursor-pointer rounded-[5.6px] border border-(--bleu) text-xs font-semibold transition-colors ${
+                          vente.mode === mode
+                            ? "bg-(--bleu) text-white"
+                            : "bg-(--champ) text-(--texte) hover:bg-(--champ-survol)"
+                        }`}
+                      >
+                        {mode === "leads" ? "By Leads" : "By Stock"}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex h-[38px] items-center justify-between rounded-[8.4px] border border-(--info-bord) bg-(--info-fond) px-3 text-xs font-semibold text-(--info-texte)">
+                    <span className="flex items-center gap-1.5 whitespace-nowrap">
+                      <Info className="h-4 w-4 shrink-0" />
+                      {vente.mode === "leads" ? "Expected Delivered Orders:" : "Leads Needed:"}
+                    </span>
+                    <span className="text-sm font-extrabold tracking-tight text-(--info-fort)">
+                      {entier(vente.mode === "leads" ? r.livrees : Math.ceil(r.leads - 1e-9))}
+                    </span>
+                  </div>
+                  <div className="pt-2">
+                    <ChampNombre
+                      libelle={vente.mode === "leads" ? "Total Leads" : "Total Stock"}
+                      taille="grand"
+                      valeur={vente.volume}
+                      sansVirgule
+                      onChange={(volume) => changerVente({ volume })}
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {RACCOURCIS[vente.mode].map(([nom, volume]) => (
+                      <button
+                        key={nom}
+                        onClick={() => changerVente({ volume })}
+                        className="flex h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-[8.4px] border border-(--bord) bg-(--champ) leading-none transition-colors hover:bg-(--champ-survol)"
+                      >
+                        <span className="text-[11px] text-(--gris)">{nom}</span>
+                        <span className="text-xs font-bold">{volume}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </Carte>
+
+              <div className="flex flex-1 items-center gap-3.5 rounded-[8.4px] border border-(--avis-bord) bg-(--avis-fond) px-3.5 py-3 text-(--avis-fort) transition-colors duration-300">
+                <IconeNiveau className="h-[35px] w-[35px] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[27px] leading-7 font-extrabold tracking-tight">
+                    {r.roi <= -0.05 ? "-" : "+"}
+                    {Math.abs(r.roi).toFixed(1)}% ROI
+                  </p>
+                  <p className="mt-2.5 text-[13px] leading-[17px] font-bold tracking-wide uppercase">
+                    {titreNiveau}
+                  </p>
+                  <p className="mt-1 min-h-8 text-[11px] leading-4 text-(--avis-doux)">
+                    <strong className="font-bold">{conseil[0]}</strong> {conseil[1]}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-3.5 @5xl:col-span-8">
+              <div className="grid grid-cols-1 gap-3.5 @3xl:grid-cols-12">
+                <Carte
+                  titre="Fees"
+                  className={`flex min-w-0 flex-col justify-between gap-3.5 @3xl:col-span-7 ${
+                    rappel ? css.appel : ""
+                  }`}
+                  action={
+                    rappel ? (
+                      <span className="flex min-w-0 items-center gap-1.5 rounded-[4.2px] bg-[#0265ff]/10 px-2 py-0.5 text-xs font-medium text-(--info-texte)">
+                        <Info className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Now enter the fees of this market</span>
+                      </span>
+                    ) : (
+                      fraisModifies && (
+                        <button
+                          onClick={() => changer({ frais: marche.frais })}
+                          className="cursor-pointer text-[11px] font-medium text-(--info-texte) hover:underline"
+                        >
+                          Default fees
+                        </button>
+                      )
+                    )
+                  }
+                >
+                  {FRAIS.map((rangee) => (
+                    <div
+                      key={rangee[0][0]}
+                      className={`grid gap-2 ${rangee.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}
+                    >
+                      {rangee.map(([cle, libelle]) => {
                         const pct = cle === "codPct";
                         return (
                           <ChampNombre
                             key={cle}
                             libelle={libelle}
-                            unite={pct ? "%" : devise}
+                            taille="petit"
+                            avant={pct ? undefined : symbole}
+                            apres={pct ? "%" : undefined}
                             valeur={pct ? frais[cle] : versEcran(frais[cle])}
-                            onChange={(n) =>
-                              changerFrais({ [cle]: pct ? n : versReference(n) })
-                            }
+                            onChange={(n) => changerFrais({ [cle]: pct ? n : versReference(n) })}
                           />
                         );
                       })}
                     </div>
-                  </fieldset>
-                ))}
-              </div>
-            </Carte>
+                  ))}
+                </Carte>
 
-            <Carte titre="Marche">
-              <div className="space-y-2">
-                {marches.map((m) => {
-                  const actif = m.cle === marche.cle;
-                  return (
+                <Carte titre="Markets" className="min-w-0 @3xl:col-span-5">
+                  <div className="mt-2.5 space-y-1.5">
+                    {marches.map((m) => {
+                      const actif = m.cle === marche.cle;
+                      const perso = m.cle === CLE_PERSO;
+                      return (
+                        <div
+                          key={m.cle}
+                          className={`flex h-[34px] overflow-hidden rounded-[8.4px] border transition-colors ${
+                            actif
+                              ? "border-transparent bg-(--bleu) text-white"
+                              : "border-(--bord) bg-(--carte) text-(--libelle) hover:bg-(--champ)"
+                          }`}
+                        >
+                          {perso && (
+                            <button
+                              onClick={() => setFenetre("retrait")}
+                              aria-label={`Delete ${m.nom}`}
+                              className="flex w-9 shrink-0 cursor-pointer items-center justify-center bg-[#dc2626] text-white hover:bg-[#b91c1c]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              setEtat((e) => ({ ...e, marche: m.cle }));
+                              if (!perso) setRappel(false);
+                            }}
+                            aria-pressed={actif}
+                            className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 text-left text-xs ${
+                              actif ? "font-semibold" : "font-medium"
+                            }`}
+                          >
+                            {!perso && (
+                              <Image
+                                src={`/flags/${m.cle}.svg`}
+                                alt=""
+                                width={24}
+                                height={24}
+                                unoptimized
+                                className="shrink-0"
+                              />
+                            )}
+                            <span className="min-w-0 flex-1 truncate">{m.nom}</span>
+                            <span
+                              className={`flex items-center gap-2 ${actif ? "" : "text-(--gris)"}`}
+                            >
+                              <span className="h-3.5 w-px bg-current opacity-30" />
+                              <span className="w-9 font-semibold">{m.devise}</span>
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {!etat.perso && (
+                    <button
+                      onClick={() => setFenetre("ajout")}
+                      className="mt-2.5 h-[34px] w-full cursor-pointer rounded-[8.4px] border border-dashed border-(--bord) bg-(--champ) text-xs font-medium text-(--gris) transition-colors hover:text-(--texte)"
+                    >
+                      + &nbsp; Custom Market
+                    </button>
+                  )}
+                </Carte>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 @3xl:grid-cols-3">
+                <Resultat
+                  plein
+                  titre="Total Net Profit"
+                  montant={decouper(r.benefice)}
+                  note={
+                    vente.mode === "leads"
+                      ? `on ${entier(r.leads)} leads`
+                      : `for ${entier(vente.volume)} target stock`
+                  }
+                  Icone={Banknote}
+                />
+                <Resultat
+                  titre="Profit per Order"
+                  montant={decouper(r.beneficeParLivree)}
+                  note="per delivered order"
+                  Icone={ChartPie}
+                />
+                <Resultat
+                  titre="ROAS"
+                  montant={{
+                    signe: "",
+                    symbole: "",
+                    entier: `${r.roas.toFixed(2)}x`,
+                    decimales: "",
+                  }}
+                  note="revenue / ad spend"
+                  Icone={Rocket}
+                />
+              </div>
+
+              <section className="grid flex-1 grid-cols-1 gap-6 rounded-[11px] border border-(--bord) bg-(--carte) p-5 @3xl:grid-cols-2">
+                <div className="flex flex-col">
+                  <h2 className="h-5 text-sm font-bold text-(--titre)">Financial Summary</h2>
+                  <div className="flex flex-1 items-center justify-center pt-4">
+                    {/* La cle rejoue l'entree de l'anneau a chaque marche. */}
+                    <Anneau
+                      key={`${marche.cle}-${pret}`}
+                      parts={postes.map((p) => ({
+                        nom: p.nom,
+                        couleur: p.couleur,
+                        valeur: p.total,
+                      }))}
+                      total={argent(r.couts)}
+                      argent={argent}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex min-w-0 flex-col border-t border-(--bord) pt-4 text-xs @3xl:border-t-0 @3xl:border-l @3xl:pt-0 @3xl:pl-6">
+                  <div className="mb-4 flex justify-between border-b border-(--ligne) pb-1 font-bold">
+                    <span className="text-(--libelle)">Total Revenue</span>
+                    <span className="text-(--titre)">{argent(r.chiffre)}</span>
+                  </div>
+                  {postes.map((p, i) => (
                     <div
-                      key={m.cle}
-                      className={`flex items-center rounded-lg border ${
-                        actif
-                          ? "border-blue-600 bg-blue-50 text-blue-700"
-                          : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                      key={p.nom}
+                      className={`mb-1 border-(--ligne) ${p.details ? "pb-1" : ""} ${
+                        i < postes.length - 1 ? "border-b" : ""
                       }`}
                     >
-                      <button
-                        onClick={() => setEtat((e) => ({ ...e, marche: m.cle }))}
-                        aria-pressed={actif}
-                        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-[13px] font-medium"
-                      >
-                        <span className="w-6 shrink-0 font-mono text-[11px] text-gray-400">
-                          {m.sigle}
+                      <div className="flex justify-between gap-2 py-1 font-semibold">
+                        <span style={{ color: p.couleur }}>
+                          {p.nom}{" "}
+                          <span className="text-[11px] font-normal text-(--pale)">{p.formule}</span>
                         </span>
-                        <span className="min-w-0 flex-1 truncate">{m.nom}</span>
-                        <span className="text-[12px] text-gray-500">{m.devise}</span>
-                      </button>
-                      {m.cle === CLE_PERSO && (
-                        <button
-                          onClick={retirerMarche}
-                          aria-label={`Retirer ${m.nom}`}
-                          title="Retirer ce marche"
-                          className="mr-1.5 rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <span className="shrink-0">{argent(p.total)}</span>
+                      </div>
+                      {p.details && (
+                        <div className="my-0.5 ml-2 space-y-1 border-l-2 border-[#0265ff]/30 py-1 pr-1 pl-3.5 text-[11px] leading-tight">
+                          {p.details.map(([nom, formule, montant]) => (
+                            <div key={nom} className="flex justify-between gap-2 py-0.5">
+                              <span className="text-(--gris)">
+                                {nom} <span className="text-(--pale)">{formule}</span>
+                              </span>
+                              <span className="shrink-0 font-medium text-(--libelle)">
+                                {argent(montant)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
-                  );
-                })}
-                {!etat.perso && (
-                  <button
-                    onClick={() => setAjout(true)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-gray-300 py-2 text-[12.5px] font-medium text-gray-600 hover:bg-gray-50"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Autre marche
-                  </button>
-                )}
-              </div>
-            </Carte>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Indicateur
-              titre="Benefice net"
-              valeur={argent(r.benefice)}
-              couleur={style.chiffre}
-              note={
-                vente.mode === "leads"
-                  ? `sur ${entier(r.leads)} leads`
-                  : `pour ${entier(vente.volume)} pieces vendues`
-              }
-            />
-            <Indicateur
-              titre="Benefice par commande"
-              valeur={argent(r.beneficeParLivree)}
-              couleur={style.chiffre}
-              note="par commande livree"
-            />
-            <Indicateur
-              titre="ROAS"
-              valeur={`${r.roas.toLocaleString("fr-FR", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}x`}
-              couleur={style.chiffre}
-              note="chiffre d'affaires / publicite"
-            />
-          </div>
-
-          <Carte titre="Resume financier">
-            <div className="grid grid-cols-1 items-center gap-6 xl:grid-cols-[200px_1fr]">
-              <Anneau
-                parts={postes.map((p) => ({ couleur: p.couleur, valeur: p.total }))}
-                total={argent(r.couts)}
-              />
-              <div className="min-w-0 text-[13px]">
-                <div className="flex justify-between gap-3 border-b border-gray-200 pb-2 font-semibold text-gray-900">
-                  <span>Chiffre d&apos;affaires</span>
-                  <span className="shrink-0 font-mono">{argent(r.chiffre)}</span>
-                </div>
-                {postes.map((p) => (
-                  <div key={p.couleur} className="border-b border-gray-100 py-2">
-                    <div className="flex items-center justify-between gap-3 text-gray-800">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: p.couleur }}
-                        />
-                        {p.nom}
-                      </span>
-                      <span className="shrink-0 font-mono">{argent(p.total)}</span>
-                    </div>
-                    {p.details?.map(([nom, montant]) => (
+                  ))}
+                  <div className="mt-auto grid grid-cols-3 gap-2 pt-3">
+                    {(
+                      [
+                        ["Confirmed Orders", confirmees, "border-[#0265ff]/35 bg-[#0265ff]/10 text-[#0265ff]"],
+                        ["Delivered Orders", livrees, "border-[#0c9668]/35 bg-[#0c9668]/10 text-[#0c9668]"],
+                        ["Returned Orders", retournees, "border-[#f59e0b]/35 bg-[#f59e0b]/10 text-[#f59e0b]"],
+                      ] as const
+                    ).map(([nom, nombre, couleur]) => (
                       <div
                         key={nom}
-                        className="mt-1 flex justify-between gap-3 pl-[18px] text-[12px] text-gray-500"
+                        className={`flex min-h-[43px] flex-col items-center justify-center gap-1.5 rounded-[7px] border px-1 py-1 ${couleur}`}
                       >
-                        <span>{nom}</span>
-                        <span className="shrink-0 font-mono">{argent(montant)}</span>
+                        <span className="w-full truncate text-center text-[9.5px] leading-tight font-medium">
+                          {nom}
+                        </span>
+                        <span className="text-sm leading-none font-bold">{entier(nombre)}</span>
                       </div>
                     ))}
                   </div>
-                ))}
-                <div className="flex justify-between gap-3 pt-2 font-semibold text-gray-900">
-                  <span>Benefice net</span>
-                  <span className={`shrink-0 font-mono ${style.chiffre}`}>
-                    {argent(r.benefice)}
-                  </span>
                 </div>
-              </div>
+              </section>
             </div>
-            <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-              {(
-                [
-                  ["Confirmees", confirmees, "bg-blue-50 text-blue-700"],
-                  ["Livrees", livrees, "bg-emerald-50 text-emerald-700"],
-                  ["Retournees", retournees, "bg-orange-50 text-orange-700"],
-                ] as const
-              ).map(([nom, nombre, couleur]) => (
-                <div key={nom} className={`rounded-lg px-2 py-2.5 ${couleur}`}>
-                  <p className="text-[12px]">{nom}</p>
-                  <p className="font-mono text-[17px] font-semibold">{entier(nombre)}</p>
-                </div>
-              ))}
-            </div>
-          </Carte>
-        </div>
+          </div>
+          {/* Mention demandee par le service gratuit de taux de change. */}
+          <a
+            href="https://www.exchangerate-api.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 block text-center text-[10px] text-(--pale) hover:underline"
+          >
+            Rates By Exchange Rate API
+          </a>
+        </main>
       </div>
 
-      {ajout && (
-        <SimulatorMarketModal onAjouter={ajouterMarche} onFermer={() => setAjout(false)} />
+      {fenetre === "ajout" && (
+        <SimulatorMarketModal onAjouter={ajouterMarche} onFermer={() => setFenetre(null)} />
+      )}
+      {fenetre === "retrait" && etat.perso && (
+        <SimulatorDeleteModal
+          nom={etat.perso.nom}
+          onSupprimer={retirerMarche}
+          onFermer={() => setFenetre(null)}
+        />
       )}
     </div>
   );
