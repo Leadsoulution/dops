@@ -43,7 +43,7 @@ const MOIS_COURBE = 6;
  * personne ne pouvait defendre. La page part donc de cette date, et une
  * periode choisie plus tot y est ramenee.
  */
-export const DEBUT_SUIVI = "2026-10-17";
+export const DEBUT_SUIVI = "2026-12-13";
 
 type LeadRow = {
   created_at: string;

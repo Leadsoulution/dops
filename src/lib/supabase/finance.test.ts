@@ -71,20 +71,22 @@ beforeEach(() => {
   charges = [];
 });
 
+/** Fixe ici : les tests ne suivent pas la date de mise en route reelle. */
+const DEBUT = "2026-10-01";
 const PERIODE = ["2026-10-01", "2026-10-31"] as const;
 
 describe("getFinanceOverview", () => {
   it("compte comme revenu l'encaisse des commandes livrees, arrondi", async () => {
     // Le prix vendu, pas l'arrondi du livreur : 199 reste 199.
     stub([commande({}), commande({}), commande({ delivery_status_code: "DISTRIBUTION" })]);
-    const f = await getFinanceOverview(...PERIODE);
+    const f = await getFinanceOverview(...PERIODE, DEBUT);
     expect(f.revenue).toBe(398);
     expect(f.delivered).toBe(2);
   });
 
   it("ne compte pas comme revenu un colis retourne", async () => {
     stub([commande({ delivery_status_code: "RETURNED", delivery_date: null })]);
-    const f = await getFinanceOverview(...PERIODE);
+    const f = await getFinanceOverview(...PERIODE, DEBUT);
     expect(f.revenue).toBe(0);
     expect(f.delivered).toBe(0);
   });
@@ -94,7 +96,7 @@ describe("getFinanceOverview", () => {
       charge({ id: "a", amountMad: 33, appliesToStatus: "livree", label: "Livraison" }),
     ];
     stub([commande({}), commande({}), commande({ delivery_status_code: "DISTRIBUTION" })]);
-    const f = await getFinanceOverview(...PERIODE);
+    const f = await getFinanceOverview(...PERIODE, DEBUT);
     expect(f.expenses).toBe(66);
     expect(f.profit).toBe(332);
     expect(f.profitPerDelivered).toBe(166);
@@ -107,7 +109,7 @@ describe("getFinanceOverview", () => {
       commande({ delivery_status_code: "DISTRIBUTION" }),
       commande({ tracking_number: null, delivery_status_code: null }),
     ]);
-    const f = await getFinanceOverview(...PERIODE);
+    const f = await getFinanceOverview(...PERIODE, DEBUT);
     expect(f.expenses).toBe(6);
   });
 
@@ -119,7 +121,7 @@ describe("getFinanceOverview", () => {
       commande({}),
       commande({ product_name: "Collier Perle", stock_items: "1FKT5H:1" }),
     ]);
-    const f = await getFinanceOverview(...PERIODE);
+    const f = await getFinanceOverview(...PERIODE, DEBUT);
     expect(f.expenses).toBe(20);
   });
 
@@ -130,7 +132,7 @@ describe("getFinanceOverview", () => {
     // Le nom enregistre est celui du premier article ; le second n'est
     // connu que par sa reference.
     stub([commande({ product_name: "Collier Arjouane", stock_items: "1FKGUA:1,1FKT5H:1" })]);
-    const f = await getFinanceOverview(...PERIODE);
+    const f = await getFinanceOverview(...PERIODE, DEBUT);
     expect(f.expenses).toBe(20);
   });
 
@@ -143,10 +145,10 @@ describe("getFinanceOverview", () => {
         delivery_date: "2026-11-03 10:00",
       }),
     ]);
-    const octobre = await getFinanceOverview(...PERIODE);
+    const octobre = await getFinanceOverview(...PERIODE, DEBUT);
     expect(octobre.delivered).toBe(1);
     expect(octobre.revenue).toBe(199);
-    const novembre = await getFinanceOverview("2026-11-01", "2026-11-30");
+    const novembre = await getFinanceOverview("2026-11-01", "2026-11-30", DEBUT);
     expect(novembre.delivered).toBe(0);
     expect(novembre.revenue).toBe(0);
   });
@@ -166,7 +168,7 @@ describe("getFinanceOverview", () => {
       commande({}),
       commande({ delivery_status_code: "RETURNED", delivery_date: null }),
     ]);
-    const f = await getFinanceOverview(...PERIODE);
+    const f = await getFinanceOverview(...PERIODE, DEBUT);
     expect(f.inTransit).toEqual({ orders: 1, amount: 199 });
   });
 
@@ -175,7 +177,7 @@ describe("getFinanceOverview", () => {
       commande({ created_at: "2026-10-20T08:00:00.000Z" }),
       commande({ created_at: "2026-11-04T08:00:00.000Z" }),
     ]);
-    const f = await getFinanceOverview("2026-10-01", "2026-11-30");
+    const f = await getFinanceOverview("2026-10-01", "2026-11-30", DEBUT);
     expect(f.monthly.map((m) => m.month)).toEqual(["2026-10", "2026-11"]);
     expect(f.monthly[0].revenue).toBe(199);
     expect(f.monthly[1].revenue).toBe(199);

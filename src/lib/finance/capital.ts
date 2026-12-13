@@ -20,7 +20,7 @@
  * une seconde fois, et le compte paraitrait vide alors qu'il ne l'est
  * pas.
  */
-export const CAPITAL_DEPUIS = "2026-10-24";
+export const CAPITAL_DEPUIS = "2026-12-13";
 
 export type Direction = "entree" | "sortie";
 
