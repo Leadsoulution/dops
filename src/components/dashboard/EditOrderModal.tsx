@@ -120,7 +120,8 @@ export default function EditOrderModal({
 }: {
   lead: Lead;
   onClose: () => void;
-  onSave: () => void;
+  /** Recoit la commande telle que le serveur vient de l'enregistrer. */
+  onSave: (saved: Lead) => void;
 }) {
   const [productQuery, setProductQuery] = useState("");
   const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
@@ -396,7 +397,7 @@ export default function EditOrderModal({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      onSave();
+      onSave(data.lead as Lead);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Enregistrement impossible.");
     } finally {

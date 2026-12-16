@@ -180,7 +180,8 @@ function productIcon(productName: string): ComponentType<{ className?: string }>
 type ModalState =
   | { type: "create" }
   | { type: "details"; lead: Lead }
-  | { type: "edit"; lead: Lead }
+  /** `fromDetails` : ouverte depuis la fiche, elle y revient une fois enregistree. */
+  | { type: "edit"; lead: Lead; fromDetails?: boolean }
   | { type: "status"; leadIds: string[] }
   | { type: "assign"; leadIds: string[] }
   | null;
@@ -2176,15 +2177,31 @@ export default function LeadsCommandesPage() {
               : undefined
           }
           onClose={() => setModal(null)}
-          onEdit={() => setModal({ type: "edit", lead: modal.lead })}
+          onEdit={() =>
+            setModal({
+              type: "edit",
+              // La version a jour, et non celle de l'ouverture : sinon une
+              // seconde correction repartirait des anciennes valeurs.
+              lead: leadsState.find((l) => l.id === modal.lead.id) ?? modal.lead,
+              fromDetails: true,
+            })
+          }
         />
       )}
       {modal?.type === "edit" && (
         <EditOrderModal
           lead={modal.lead}
           onClose={() => setModal(null)}
-          onSave={() => {
-            setModal(null);
+          onSave={(saved) => {
+            // Affichee tout de suite, sans attendre la relecture : la
+            // fiche montrerait sinon l'ancienne ville un instant.
+            const aJour = { ...modal.lead, ...saved };
+            setLeadsState((prev) =>
+              prev.map((l) => (l.id === aJour.id ? { ...l, ...saved } : l))
+            );
+            setModal(
+              modal.fromDetails ? { type: "details", lead: aJour } : null
+            );
             // La fiche vient d'ecrire en base : relire pour afficher ce
             // qui a reellement ete enregistre.
             void reloadLeads();
