@@ -74,6 +74,7 @@ import {
 } from "@/lib/morocco-day";
 import { PlatformLogo, SourceLogo, platformLabel } from "./PlatformLogo";
 import { currentProfile } from "@/lib/session";
+import PhoneWithCopy from "./PhoneWithCopy";
 import RowActionsMenu from "./RowActionsMenu";
 import CreateCommandeModal, { generateReference } from "./CreateCommandeModal";
 import OrderDetailsModal from "./OrderDetailsModal";
@@ -1632,7 +1633,7 @@ export default function LeadsCommandesPage() {
                         </span>
                       )}
                     </div>
-                    <p className="font-mono text-[12px] text-gray-400">{lead.phone}</p>
+                    <PhoneWithCopy phone={lead.phone} className="text-[12px]" />
                   </td>
                   <td className="px-3 py-3">
                     {lead.ville && (
@@ -1938,7 +1939,7 @@ export default function LeadsCommandesPage() {
                     <ClientDot flag={flags.get(lead.id)} />
                     {lead.client}
                   </p>
-                  <p className="font-mono text-[12.5px] text-gray-400">{lead.phone}</p>
+                  <PhoneWithCopy phone={lead.phone} className="text-[12.5px]" />
                   {/* L'agente a qui la commande revient, comme en colonne
                       sur grand ecran. Rien tant qu'elle n'est a personne. */}
                   {lead.assignedTo?.trim() && (
