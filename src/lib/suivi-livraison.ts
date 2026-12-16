@@ -149,13 +149,15 @@ export const CODES_A_SUIVRE = new Set([
 /**
  * Cette commande attend-elle un appel de suivi ?
  *
- * Une commande deja repondue y reste : c'est la couleur de sa ligne qui
- * dit qu'elle est traitee. La faire disparaitre au moment du clic
- * ferait sauter la liste sous les doigts de l'agent, et empecherait de
- * revenir sur une reponse posee de travers.
+ * "Pas interesse" et "+3 jours" en sortent : le client a repondu, il
+ * n'y a plus d'appel a passer maintenant. "Interesse" y reste, puisque
+ * le colis est a relivrer. La fiche reste ouverte apres le clic : on
+ * peut encore y retirer une reponse posee de travers.
  */
 export function aBesoinDeSuivi(
-  lead: Pick<Lead, "deliveryStatusCode">
+  lead: Pick<Lead, "deliveryStatusCode" | "followupInterest">
 ): boolean {
+  const reponse = reponseSuivi(lead);
+  if (reponse === "pas_interesse" || reponse === "plus_3_jours") return false;
   return CODES_A_SUIVRE.has(lead.deliveryStatusCode ?? "");
 }

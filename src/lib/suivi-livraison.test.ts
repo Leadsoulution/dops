@@ -172,13 +172,13 @@ describe("aBesoinDeSuivi", () => {
     expect(aBesoinDeSuivi({ deliveryStatusCode: undefined })).toBe(false);
   });
 
-  it("garde les commandes deja repondues dans la file", () => {
-    // La couleur de la ligne dit qu'elles sont traitees. Les faire
-    // disparaitre au clic ferait sauter la liste sous les doigts de
-    // l'agent, et empecherait de revenir sur une reponse de travers.
-    expect(
-      aBesoinDeSuivi({ deliveryStatusCode: "RETURNED" })
-    ).toBe(true);
+  it("sort les commandes pas interessees ou a relivrer dans 3 jours", () => {
+    const avec = (followupInterest: "interesse" | "pas_interesse" | "plus_3_jours" | null) =>
+      aBesoinDeSuivi({ deliveryStatusCode: "RETURNED", followupInterest });
+    expect(avec("pas_interesse")).toBe(false);
+    expect(avec("plus_3_jours")).toBe(false);
+    expect(avec("interesse")).toBe(true);
+    expect(avec(null)).toBe(true);
   });
 
   it("ne retient aucun code inconnu par accident", () => {
