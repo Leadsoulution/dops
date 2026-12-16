@@ -150,6 +150,26 @@ describe("getAdsOverview", () => {
     ]);
   });
 
+  it("passe tout en dirhams quand les comptes ont des devises differentes", async () => {
+    const jour = { day: "2026-09-20", impressions: 1, clicks: 1, conversions: 0,
+                   synced_at: "2026-09-21T10:00:00.000Z" };
+    const lignes = [
+      { ...jour, campaign_id: "c1", spend: 10, currency: "USD", spend_mad: 100 },
+      { ...jour, campaign_id: "c2", spend: 10, currency: "CAD", spend_mad: 70 },
+    ];
+    const camps = [CAMPAGNE, { ...CAMPAGNE, id: "c2", external_id: "120211" }];
+
+    stub(lignes, camps, []);
+    const o = await getAdsOverview();
+    expect(o.currency).toBe("MAD");
+    expect(o.campaigns.map((c) => c.metrics.spend_src)).toEqual([100, 70]);
+
+    stub(lignes.slice(0, 1), camps, []);
+    const seul = await getAdsOverview();
+    expect(seul.currency).toBe("USD");
+    expect(seul.campaigns[0].metrics.spend_src).toBe(10);
+  });
+
   it("classe les campagnes par depense decroissante", async () => {
     stub(
       [

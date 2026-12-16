@@ -206,6 +206,14 @@ export async function getAdsOverview(
     }),
   ]);
 
+  /*
+   * Des comptes de devises differentes ne s'additionnent pas : des
+   * dollars plus des euros ne font ni l'un ni l'autre. Des qu'il y en a
+   * deux, tout se lit en dirhams.
+   */
+  const devises = new Set(insights.map((i) => i.currency).filter(Boolean));
+  const melange = devises.size > 1;
+
   // --- Cote plateformes -------------------------------------------
   const parCampagne = new Map<string, InsightRow[]>();
   for (const row of insights) {
@@ -320,7 +328,10 @@ export async function getAdsOverview(
         // La depense telle que la plateforme la facture, pour que les
         // deux ecrans affichent le meme nombre cote a cote.
         [SPEND_SOURCE_KEY]: round2(
-          lignes.reduce((t, l) => t + Number(l.spend ?? 0), 0)
+          lignes.reduce(
+            (t, l) => t + Number((melange ? l.spend_mad : l.spend) ?? 0),
+            0
+          )
         ),
         ...commandesDe(commandes.get(meta.id)),
       },
@@ -402,7 +413,7 @@ export async function getAdsOverview(
     roas: round2(ratio(revenueDelivered, spendMad)),
 
     campaigns: rows,
-    currency: insights.find((i) => i.currency)?.currency ?? undefined,
+    currency: melange ? "MAD" : ([...devises][0] ?? undefined),
     daily,
     lastSyncAt,
   };

@@ -1,6 +1,7 @@
 import "server-only";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { adAccountToken, markSynced } from "@/lib/supabase/ad-accounts";
+import { fetchAll } from "@/lib/supabase/page";
 import { toMad } from "./fx";
 import { AdApiError, lastDays, type AdPlatform } from "./types";
 import * as meta from "./meta";
@@ -112,16 +113,16 @@ export async function syncAdAccount(
 
     // L'identifiant interne de chaque campagne, pour y rattacher les
     // depenses : la plateforme ne connait que le sien.
-    const { data: connues, error: lectureError } = await supabase
-      .from("ad_campaigns")
-      .select("id,external_id")
-      .eq("platform", platform);
-    if (lectureError) throw new Error(lectureError.message);
-    const parExterne = new Map(
-      ((connues ?? []) as unknown as { id: string; external_id: string }[]).map(
-        (c) => [c.external_id, c.id]
-      )
+    // Ce compte seulement, et par tranches : avec plusieurs comptes, la
+    // limite de mille lignes ferait perdre des depenses en silence.
+    const connues = await fetchAll<{ id: string; external_id: string }>(() =>
+      supabase
+        .from("ad_campaigns")
+        .select("id,external_id")
+        .eq("account_id", accountId)
+        .order("id", { ascending: true })
     );
+    const parExterne = new Map(connues.map((c) => [c.external_id, c.id]));
 
     const insights = [
       ...(await client.getInsights(token, externalId, since, until, "campaign")),
@@ -174,7 +175,7 @@ export async function syncAdAccount(
     // est une relevee qu'on ne saura pas expliquer.
     const { error: journalError } = await supabase.from("ad_sync_logs").insert({
       ...journal,
-      status: "Succes",
+      status: "succes",
       rows_written: lignes.length,
       finished_at: new Date().toISOString(),
       duration_ms: Date.now() - debut,
@@ -193,7 +194,7 @@ export async function syncAdAccount(
     const message = err instanceof Error ? err.message : "Erreur inattendue.";
     await supabase.from("ad_sync_logs").insert({
       ...journal,
-      status: "Echec",
+      status: "echec",
       error: message,
       finished_at: new Date().toISOString(),
       duration_ms: Date.now() - debut,

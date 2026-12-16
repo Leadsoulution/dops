@@ -10,8 +10,9 @@ import {
 /**
  * TikTok Business API, en lecture seule.
  *
- * Meme regle que pour Meta : uniquement des GET, aucune ecriture. Le
- * jeton attendu ne porte que le droit de rapport.
+ * Meme regle que pour Meta : aucune ecriture sur les campagnes. Le seul
+ * POST est l'echange du code de connexion, que TikTok impose. Le jeton
+ * attendu ne porte que le droit de rapport.
  *
  * Particularite de TikTok : le code HTTP est presque toujours 200, et
  * l'echec se lit dans le champ `code` du corps. Se fier au statut HTTP
@@ -34,13 +35,13 @@ async function get<T>(
 ): Promise<T> {
   const url = new URL(`${BASE}${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  return appel<T>(path, url, { headers: { "Access-Token": token } });
+}
 
+async function appel<T>(path: string, url: URL, init: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, {
-      headers: { "Access-Token": token },
-      signal: AbortSignal.timeout(60_000),
-    });
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
   } catch {
     throw new AdApiError("TikTok injoignable.", "tiktok");
   }
@@ -77,6 +78,49 @@ async function getAll<T>(
     if (page >= (data.page_info?.total_page ?? 1)) break;
   }
   return out;
+}
+
+/** Echange le code de retour contre un jeton. */
+export async function exchangeCode(
+  app: { appId: string; secret: string },
+  code: string
+): Promise<{ token: string; expiresAt?: string }> {
+  const path = "/oauth2/access_token/";
+  const data = await appel<{ access_token?: string }>(
+    path,
+    new URL(`${BASE}${path}`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        app_id: app.appId,
+        secret: app.secret,
+        auth_code: code,
+      }),
+    }
+  );
+  if (!data.access_token) {
+    throw new AdApiError("aucun jeton rendu.", "tiktok");
+  }
+  return { token: data.access_token };
+}
+
+/** Tous les comptes annonceurs autorises lors de la connexion. */
+export async function listAccounts(
+  app: { appId: string; secret: string },
+  token: string
+): Promise<{ externalId: string; name: string }[]> {
+  const data = await get<{
+    list?: { advertiser_id: string; advertiser_name?: string }[];
+  }>("/oauth2/advertiser/get/", token, {
+    app_id: app.appId,
+    secret: app.secret,
+    access_token: token,
+  });
+  return (data.list ?? []).map((a) => ({
+    externalId: String(a.advertiser_id),
+    name: a.advertiser_name ?? String(a.advertiser_id),
+  }));
 }
 
 export async function getAccount(

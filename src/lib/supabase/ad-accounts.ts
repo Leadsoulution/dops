@@ -31,6 +31,8 @@ export type AdAccountView = {
   status: string;
   /** "****abcd", ou rien quand le compte est deconnecte. */
   tokenHint?: string;
+  /** Fin de validite du jeton, quand la plateforme en donne une. */
+  tokenExpiresAt?: string;
   lastSyncAt?: string;
   lastSyncError?: string;
 };
@@ -44,13 +46,14 @@ type Row = {
   timezone: string | null;
   status: string;
   access_token_cipher: string | null;
+  token_expires_at: string | null;
   last_sync_at: string | null;
   last_sync_error: string | null;
 };
 
 const CHAMPS =
   "id,platform,external_id,name,currency,timezone,status," +
-  "access_token_cipher,last_sync_at,last_sync_error";
+  "access_token_cipher,token_expires_at,last_sync_at,last_sync_error";
 
 function toView(row: Row): AdAccountView {
   const token = decryptToken(row.access_token_cipher);
@@ -63,6 +66,7 @@ function toView(row: Row): AdAccountView {
     timezone: row.timezone ?? undefined,
     status: row.status,
     tokenHint: token ? tokenHint(token) : undefined,
+    tokenExpiresAt: row.token_expires_at ?? undefined,
     lastSyncAt: row.last_sync_at ?? undefined,
     lastSyncError: row.last_sync_error ?? undefined,
   };
@@ -109,7 +113,8 @@ export async function adAccountToken(id: string): Promise<string | null> {
 export async function connectAdAccount(
   platform: AdPlatform,
   info: AdAccountInfo,
-  token: string
+  token: string,
+  expiresAt?: string
 ): Promise<AdAccountView> {
   const supabase = getSupabaseServerClient();
   const { data, error } = await supabase
@@ -123,6 +128,7 @@ export async function connectAdAccount(
         timezone: info.timezone ?? null,
         status: ACTIF,
         access_token_cipher: encryptToken(token),
+        token_expires_at: expiresAt ?? null,
         last_sync_error: null,
         updated_at: new Date().toISOString(),
       },

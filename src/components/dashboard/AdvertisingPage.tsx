@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import PeriodFilter from "./PeriodFilter";
 import AdsTable from "./AdsTable";
+import AdsConnect, { AdsAccountPicker } from "./AdsConnect";
 import {
   RESULTS_KEY,
   SPEND_SOURCE_KEY,
@@ -76,6 +77,17 @@ export default function AdvertisingPage() {
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  /** De retour de Meta ou de TikTok : il reste a choisir les comptes. */
+  const [choixOuvert, setChoixOuvert] = useState(false);
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("connexion")) return;
+    // L'adresse est nettoyee : recharger la page ne doit pas rouvrir un
+    // choix deja fait.
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setChoixOuvert(true);
+  }, []);
 
   const bounds = periodBounds(range);
   const { from, to } = bounds;
@@ -147,6 +159,8 @@ export default function AdvertisingPage() {
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Synchronisation refusee.");
+      // Avant les messages : relire efface l'erreur affichee.
+      await refresh();
 
       const echecs = (body.results ?? []).filter(
         (r: { error?: string }) => r.error
@@ -164,9 +178,22 @@ export default function AdvertisingPage() {
           (s: number, r: { rows: number }) => s + r.rows,
           0
         );
+        // Sans taux, la depense serait comptee comme des dirhams : le taire
+        // donnerait des couts faux sans que rien ne le montre.
+        const sansTaux = [
+          ...new Set(
+            (body.results ?? [])
+              .map((r: { unconvertedCurrency?: string }) => r.unconvertedCurrency)
+              .filter(Boolean)
+          ),
+        ];
         setNote(`${nf.format(lignes)} journees relevees.`);
+        if (sansTaux.length > 0) {
+          setError(
+            `Taux de change inconnu pour ${sansTaux.join(", ")} : ces depenses ne sont pas converties en dirhams.`
+          );
+        }
       }
-      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur inattendue.");
     } finally {
@@ -267,6 +294,18 @@ export default function AdvertisingPage() {
             </p>
           )}
         </div>
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+        <button
+          onClick={() =>
+            document
+              .getElementById("comptes-publicitaires")
+              ?.scrollIntoView({ behavior: "smooth" })
+          }
+          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-gray-900 px-3 py-2 text-[12.5px] font-medium text-white hover:bg-gray-800"
+        >
+          <Plug className="h-3.5 w-3.5" />
+          Connecter un compte
+        </button>
         <button
           onClick={() => void sync()}
           disabled={syncing}
@@ -279,6 +318,7 @@ export default function AdvertisingPage() {
           )}
           {syncing ? "Relevee..." : "Actualiser"}
         </button>
+        </div>
       </div>
 
       {/* Les deux regies, cote a cote comme les onglets de commandes. */}
@@ -409,7 +449,19 @@ export default function AdvertisingPage() {
         accounts={comptes}
         canConnect={canConnect}
         onChange={() => void refresh()}
+        onConnected={() => void sync()}
       />
+
+      {choixOuvert && (
+        <AdsAccountPicker
+          dejaBranches={(accounts ?? [])
+            .filter((a) => a.status === "Actif")
+            .map((a) => a.externalId)}
+          onClose={() => setChoixOuvert(false)}
+          onPlatform={setPlatform}
+          onConnected={() => void sync()}
+        />
+      )}
     </main>
   );
 }
@@ -475,43 +527,19 @@ function Connections({
   accounts,
   canConnect,
   onChange,
+  onConnected,
 }: {
   platform: Platform;
   accounts: AdAccountView[];
   canConnect: boolean;
   onChange: () => void;
+  /** Un compte vient d'etre branche : ses chiffres restent a relever. */
+  onConnected: () => void;
 }) {
-  const [externalId, setExternalId] = useState("");
-  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const label = platform === "meta" ? "Meta" : "TikTok";
-  const idLabel =
-    platform === "meta"
-      ? "Identifiant du compte publicitaire (act_123...)"
-      : "Identifiant annonceur (advertiser_id)";
-
-  async function connect() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/ads/accounts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ platform, externalId, token }),
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Connexion refusee.");
-      setExternalId("");
-      setToken("");
-      onChange();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur inattendue.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function disconnect(id: string) {
     setBusy(true);
@@ -531,7 +559,10 @@ function Connections({
   }
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white">
+    <section
+      id="comptes-publicitaires"
+      className="mt-4 rounded-xl border border-gray-200 bg-white"
+    >
       <div className="border-b border-gray-100 px-4 py-3">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
           <Plug className="h-4 w-4 text-gray-400" />
@@ -569,6 +600,13 @@ function Connections({
                 {a.lastSyncAt &&
                   ` - relevee ${new Date(a.lastSyncAt).toLocaleString("fr-FR")}`}
               </p>
+              {a.status === "Actif" && a.tokenExpiresAt && (
+                <p className="text-[12px] text-gray-500">
+                  Acces valable jusqu&apos;au{" "}
+                  {new Date(a.tokenExpiresAt).toLocaleDateString("fr-FR")} :
+                  reconnectez-le avant cette date.
+                </p>
+              )}
               {a.lastSyncError && (
                 <p className="text-[12px] text-red-600">{a.lastSyncError}</p>
               )}
@@ -604,33 +642,11 @@ function Connections({
           pourrait pas etre chiffre, donc pas enregistre.
         </p>
       ) : (
-        <div className="flex flex-col gap-2 border-t border-gray-100 px-4 py-3 sm:flex-row">
-          <input
-            value={externalId}
-            onChange={(e) => setExternalId(e.target.value)}
-            placeholder={idLabel}
-            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-[12.5px] text-gray-700 placeholder:text-gray-400 focus:border-blue-400 focus:outline-none sm:flex-1"
-          />
-          <input
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            type="password"
-            placeholder={`Jeton de lecture ${label}`}
-            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-[12.5px] text-gray-700 placeholder:text-gray-400 focus:border-blue-400 focus:outline-none sm:flex-1"
-          />
-          <button
-            onClick={() => void connect()}
-            disabled={busy || !externalId.trim() || !token.trim()}
-            className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gray-900 px-3.5 py-2 text-[12.5px] font-medium text-white hover:bg-gray-800 disabled:opacity-40"
-          >
-            {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Plug className="h-3.5 w-3.5" />
-            )}
-            Connecter
-          </button>
-        </div>
+        <AdsConnect
+          key={platform}
+          platform={platform}
+          onConnected={onConnected}
+        />
       )}
     </section>
   );

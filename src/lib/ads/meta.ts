@@ -18,7 +18,7 @@ import {
  * Le jeton attendu porte la seule permission `ads_read`.
  */
 
-const VERSION = "v21.0";
+export const VERSION = "v25.0";
 const BASE = `https://graph.facebook.com/${VERSION}`;
 
 /** Au-dela, Meta refuse la page et demande de reduire. */
@@ -34,7 +34,8 @@ type MetaError = {
 async function get<T>(path: string, token: string, params: Record<string, string>) {
   const url = new URL(`${BASE}${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  url.searchParams.set("access_token", token);
+  // L'echange du code se fait avant d'avoir un jeton.
+  if (token) url.searchParams.set("access_token", token);
 
   let res: Response;
   try {
@@ -104,6 +105,52 @@ async function getAll<T>(
 /** "act_123" ou "123" : Meta veut le prefixe, on le pose si besoin. */
 function accountPath(externalId: string): string {
   return externalId.startsWith("act_") ? externalId : `act_${externalId}`;
+}
+
+/**
+ * Echange le code de retour contre un jeton de longue duree.
+ *
+ * Le premier jeton ne vit qu'une heure ou deux ; on le change aussitot
+ * contre un second, valable une soixantaine de jours.
+ */
+export async function exchangeCode(
+  app: { appId: string; secret: string },
+  code: string,
+  redirectUri: string
+): Promise<{ token: string; expiresAt?: string }> {
+  type Jeton = { access_token?: string; expires_in?: number };
+  const client = { client_id: app.appId, client_secret: app.secret };
+  const court = await get<Jeton>("/oauth/access_token", "", {
+    ...client,
+    redirect_uri: redirectUri,
+    code,
+  });
+  const long = await get<Jeton>("/oauth/access_token", "", {
+    ...client,
+    grant_type: "fb_exchange_token",
+    fb_exchange_token: court.access_token ?? "",
+  });
+  if (!long.access_token) {
+    throw new AdApiError("aucun jeton rendu.", "meta");
+  }
+  return {
+    token: long.access_token,
+    expiresAt: long.expires_in
+      ? new Date(Date.now() + long.expires_in * 1000).toISOString()
+      : undefined,
+  };
+}
+
+/** Tous les comptes publicitaires que la personne connectee peut lire. */
+export async function listAccounts(
+  token: string
+): Promise<{ externalId: string; name: string }[]> {
+  const rows = await getAll<{ id: string; name?: string }>(
+    "/me/adaccounts",
+    token,
+    { fields: "id,name" }
+  );
+  return rows.map((a) => ({ externalId: a.id, name: a.name ?? a.id }));
 }
 
 export async function getAccount(
