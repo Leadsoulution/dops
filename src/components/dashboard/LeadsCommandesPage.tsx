@@ -341,7 +341,9 @@ export default function LeadsCommandesPage() {
     loadLeads();
 
     function loadLeads() {
-    fetch("/api/leads")
+    // Une reponse perdue laissait la roue tourner pour toujours : au bout
+    // d'une minute on renonce, et l'erreur dit quoi faire.
+    fetch("/api/leads", { signal: AbortSignal.timeout(60_000) })
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
@@ -358,7 +360,11 @@ export default function LeadsCommandesPage() {
         }
       })
       .catch(() => {
-        if (!cancelled) setLoadError("Impossible de joindre le serveur.");
+        if (!cancelled) {
+          setLoadError(
+            "Le serveur ne repond pas. Rechargez la page dans une minute."
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
