@@ -148,46 +148,10 @@ export function simuler(v: Vente, f: Frais) {
         : 0;
   const confirmees = leads * confirmation;
   const livrees = confirmees * livraison;
+  const retournees = confirmees - livrees;
 
-  return compter(
-    {
-      leads,
-      confirmees,
-      livrees,
-      retournees: confirmees - livrees,
-      chiffre: livrees * positif(v.prixVente),
-      pubHt: leads * positif(v.coutLead),
-    },
-    v,
-    f
-  );
-}
-
-/** Des commandes deja comptees : simulees, ou bien reelles. */
-export type Compte = {
-  leads: number;
-  confirmees: number;
-  livrees: number;
-  retournees: number;
-  /** Ce qu'ont paye les commandes livrees. */
-  chiffre: number;
-  /** Depense publicitaire hors taxe. */
-  pubHt: number;
-};
-
-/**
- * Les couts et le benefice d'un compte de commandes.
- *
- * Partage entre le Simulator, qui part de taux supposes, et la page
- * Finance, qui part des vraies commandes : les deux appliquent ainsi
- * exactement les memes formules.
- */
-export function compter(
-  c: Compte,
-  v: Pick<Vente, "tvaPubPct" | "coutProduit">,
-  f: Frais
-) {
-  const { leads, confirmees, livrees, retournees, chiffre, pubHt } = c;
+  const chiffre = livrees * positif(v.prixVente);
+  const pubHt = leads * positif(v.coutLead);
   const pubTva = (pubHt * positif(v.tvaPubPct)) / 100;
   const appelLead = leads * positif(f.appelLead);
   const appelConfirme = confirmees * positif(f.appelConfirme);
