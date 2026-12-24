@@ -80,6 +80,7 @@ export type Jour = {
   ca: number;
   speedafExpediees: number;
   speedafLivrees: number;
+  speedafRetournees: number;
 };
 
 export const JOUR_VIDE: Omit<Jour, "jour"> = {
@@ -91,7 +92,44 @@ export const JOUR_VIDE: Omit<Jour, "jour"> = {
   ca: 0,
   speedafExpediees: 0,
   speedafLivrees: 0,
+  speedafRetournees: 0,
 };
+
+/**
+ * Le premier jour suivi par la page Finance.
+ *
+ * Les commandes creees avant n'entrent dans aucun calcul : leurs
+ * charges n'ont jamais ete saisies, et les compter ferait un profit
+ * sans rapport avec la realite. Choisi par l'administrateur.
+ */
+export const FINANCE_DEBUT = "2026-12-24";
+
+/**
+ * Les bornes d'une periode demandee, ramenees a partir de
+ * `FINANCE_DEBUT`, et la periode precedente de meme duree (vide si
+ * elle tombe avant). `fromDay` absent : "Maximum", depuis le debut.
+ * Une periode entierement anterieure ressort vide (debut apres fin).
+ */
+export function bornesFinance(
+  fromDay: string | undefined,
+  toDay: string,
+  depart = FINANCE_DEBUT
+): { debut: string; fin: string; precedente: { debut: string; fin: string } } {
+  const demande = fromDay && fromDay <= toDay ? fromDay : depart;
+  const debut = demande < depart ? depart : demande;
+  const fin = toDay;
+  if (debut > fin) {
+    return { debut, fin, precedente: { debut, fin } };
+  }
+  const duree = dureeJours(debut, fin);
+  const precDebut = moroccoDateShift(debut, -duree);
+  const precFin = moroccoDateShift(debut, -1);
+  return {
+    debut,
+    fin,
+    precedente: { debut: precDebut < depart ? depart : precDebut, fin: precFin },
+  };
+}
 
 const JOUR_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -258,6 +296,7 @@ export type Calcul = {
   pubParLivree: number | null;
   /** Arrondis comme dans la partie Confirmation. */
   tauxConfirmation: number | null;
+  /** Le taux final Speedaf : livrees / (livrees + retours). */
   tauxLivraison: number | null;
   parJour: JourCalcule[];
   /** Jours avec des commandes mais aucune depense pub saisie. */
@@ -409,7 +448,7 @@ export function calculer(
     cpl: div(adSpend, totaux.leads),
     pubParLivree: div(adSpend, totaux.livrees),
     tauxConfirmation: taux(totaux.confirmees, totaux.leads),
-    tauxLivraison: taux(totaux.speedafLivrees, totaux.speedafExpediees),
+    tauxLivraison: taux(totaux.speedafLivrees, totaux.speedafLivrees + totaux.speedafRetournees),
     parJour,
     joursSansPub,
     chargesNonRenseignees: lignes.filter((l) => l.nonRenseignee).map((l) => l.nom),

@@ -7,11 +7,11 @@ import { adPlatformOf } from "@/lib/ad-platform";
 import { amountValue, roundToTen } from "@/lib/amount";
 import { carrierOfLead } from "@/lib/carriers/registry";
 import { CONFIRMED, NOT_A_PROSPECT, devenirColis } from "@/lib/confirmation-regles";
-import { moroccoDate, moroccoDateShift, moroccoSpan } from "@/lib/morocco-day";
+import { moroccoDate, moroccoSpan } from "@/lib/morocco-day";
 import {
   appliquerMontant,
   conflitsPub,
-  dureeJours,
+  bornesFinance,
   JOUR_VIDE,
   type Base,
   type Charge,
@@ -62,6 +62,7 @@ export type Groupe = {
   livrees: number;
   speedafExpediees: number;
   speedafLivrees: number;
+  speedafRetournees: number;
   ca: number;
 };
 
@@ -94,30 +95,13 @@ const jourDe = (iso: string) => moroccoDate(new Date(iso));
 
 export async function lireResume(fromDay?: string, toDay?: string): Promise<Resume> {
   const supabase = getSupabaseServerClient();
-  const aujourdHui = moroccoDate();
-  const fin = toDay ?? aujourdHui;
+  // Rien avant FINANCE_DEBUT ; "Maximum" part de ce jour-la.
+  const { debut, fin, precedente } = bornesFinance(fromDay, toDay ?? moroccoDate());
 
-  // "Maximum" : de la premiere commande a aujourd'hui.
-  let debut = fromDay;
-  if (!debut) {
-    const { data, error } = await supabase
-      .from("leads")
-      .select("created_at")
-      .order("created_at", { ascending: true })
-      .limit(1);
-    if (error) throw new Error(error.message);
-    debut = data?.[0]?.created_at ? jourDe(data[0].created_at) : fin;
-  }
-  if (debut > fin) debut = fin;
-
-  // La periode precedente, de meme duree, juste avant.
-  const duree = dureeJours(debut, fin);
-  const precedente = {
-    debut: moroccoDateShift(debut, -duree),
-    fin: moroccoDateShift(debut, -1),
-  };
-
-  const tout = moroccoSpan(precedente.debut, fin);
+  const tout = moroccoSpan(
+    precedente.debut <= precedente.fin ? precedente.debut : debut,
+    fin
+  );
   const courante = moroccoSpan(debut, fin);
 
   const [leads, charges, depenses, profilsRes, evenements] = await Promise.all([
@@ -235,6 +219,7 @@ function compter(j: Omit<Jour, "jour">, lead: LeadRow) {
   if (confirmee && carrierOfLead(lead.carrier) === "speedaf" && devenir !== "non_expedie") {
     j.speedafExpediees += 1;
     if (devenir === "livre") j.speedafLivrees += 1;
+    else if (devenir === "retour") j.speedafRetournees += 1;
   }
 }
 
@@ -254,6 +239,7 @@ function grouper(
       livrees: 0,
       speedafExpediees: 0,
       speedafLivrees: 0,
+      speedafRetournees: 0,
       ca: 0,
       j: { ...JOUR_VIDE },
     };
@@ -268,6 +254,7 @@ function grouper(
       livrees: j.livrees,
       speedafExpediees: j.speedafExpediees,
       speedafLivrees: j.speedafLivrees,
+      speedafRetournees: j.speedafRetournees,
       ca: j.ca,
     }))
     .sort((a, b) => b.commandes - a.commandes || b.ca - a.ca);

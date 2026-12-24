@@ -20,6 +20,7 @@ import {
   COULEURS,
   fois,
   jourCourt,
+  jourLong,
   libelleGroupe,
   mad,
   nombre,
@@ -31,6 +32,7 @@ import {
   BASES,
   calculer,
   evolution,
+  FINANCE_DEBUT,
   PLATEFORMES,
   regrouper,
   type Calcul,
@@ -229,7 +231,12 @@ export default function FinancePage() {
           </div>
           <div>
             <h1 className="text-h1 font-semibold text-gray-900">Finance</h1>
-            {data && <p className="text-[12px] text-gray-500">{periodeTexte(data.debut, data.fin)}</p>}
+            {data && (
+              <p className="text-[12px] text-gray-500">
+                {data.debut <= data.fin ? periodeTexte(data.debut, data.fin) : "Aucun jour suivi sur cette periode"}
+                {" · "}commandes a partir du {jourLong(FINANCE_DEBUT)}
+              </p>
+            )}
           </div>
           {chargement && data && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
         </div>
@@ -413,7 +420,9 @@ function Contenu({
 
       {vide && (
         <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center text-[13px] text-gray-400">
-          Aucune commande ni charge sur cette periode.
+          {data.debut > data.fin
+            ? `La page Finance compte les commandes a partir du ${jourLong(FINANCE_DEBUT)}.`
+            : "Aucune commande ni charge sur cette periode."}
         </div>
       )}
 
@@ -456,9 +465,9 @@ function Contenu({
           evo={evolution(calc.tauxConfirmation, prec.tauxConfirmation)}
         />
         <Kpi
-          label="Taux de livraison Speedaf"
+          label="Taux de livraison final Speedaf"
           valeur={pct(calc.tauxLivraison)}
-          sous={`${nombre(t.speedafLivrees)} / ${nombre(t.speedafExpediees)} expediees`}
+          sous={`${nombre(t.speedafLivrees)} / ${nombre(t.speedafLivrees + t.speedafRetournees)} abouties`}
           evo={evolution(calc.tauxLivraison, prec.tauxLivraison)}
         />
       </div>
@@ -547,7 +556,7 @@ function Contenu({
       </div>
 
       <div className={carte}>
-        <h3 className={`${titre} mb-3`}>Taux de confirmation et de livraison Speedaf</h3>
+        <h3 className={`${titre} mb-3`}>Taux de confirmation et de livraison finale Speedaf</h3>
         <LineChart
           labels={labels}
           format={(n) => pct(n)}
@@ -558,11 +567,12 @@ function Contenu({
               data: groupes.map((g) => (g.leads > 0 ? Math.round((g.confirmees / g.leads) * 100) : null)),
             },
             {
-              name: "Livraison Speedaf",
+              name: "Livraison finale Speedaf",
               color: "#0ea5e9",
-              data: groupes.map((g) =>
-                g.speedafExpediees > 0 ? Math.round((g.speedafLivrees / g.speedafExpediees) * 100) : null
-              ),
+              data: groupes.map((g) => {
+                const abouties = g.speedafLivrees + g.speedafRetournees;
+                return abouties > 0 ? Math.round((g.speedafLivrees / abouties) * 100) : null;
+              }),
             },
           ]}
         />
@@ -728,7 +738,7 @@ function Statistiques({
                 <th className="py-2 pr-4 text-right font-medium">Confirmees</th>
                 <th className="py-2 pr-4 text-right font-medium">Livrees</th>
                 <th className="py-2 pr-4 text-right font-medium">Taux conf.</th>
-                <th className="py-2 pr-4 text-right font-medium">Livraison Speedaf</th>
+                <th className="py-2 pr-4 text-right font-medium">Livraison finale Speedaf</th>
                 <th className="py-2 text-right font-medium">CA</th>
               </tr>
             </thead>
@@ -745,7 +755,11 @@ function Statistiques({
                     {pct(g.commandes > 0 ? (g.confirmees / g.commandes) * 100 : null)}
                   </td>
                   <td className="py-1.5 pr-4 text-right text-gray-700">
-                    {pct(g.speedafExpediees > 0 ? (g.speedafLivrees / g.speedafExpediees) * 100 : null)}
+                    {pct(
+                      g.speedafLivrees + g.speedafRetournees > 0
+                        ? (g.speedafLivrees / (g.speedafLivrees + g.speedafRetournees)) * 100
+                        : null
+                    )}
                   </td>
                   <td className="py-1.5 text-right font-semibold text-gray-900">{mad(g.ca)}</td>
                 </tr>

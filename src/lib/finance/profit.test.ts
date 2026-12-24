@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   appliquerMontant,
+  bornesFinance,
   calculer,
   conflitsPub,
   evolution,
@@ -50,6 +51,7 @@ const EXEMPLE = jour("2026-12-10", {
   ca: 44118,
   speedafExpediees: 548,
   speedafLivrees: 215,
+  speedafRetournees: 214,
 });
 
 const CHARGES = [
@@ -71,7 +73,9 @@ describe("calculer", () => {
   it("donne les taux de reference, arrondis comme la Confirmation", () => {
     const r = calculer([EXEMPLE], CHARGES, [], "2026-12-10", "2026-12-10");
     expect(r.tauxConfirmation).toBe(67);
-    expect(r.tauxLivraison).toBe(39);
+    // Taux final Speedaf : 215 livrees sur 215 + 214 abouties ; les
+    // colis encore en route n'y entrent pas.
+    expect(r.tauxLivraison).toBe(50);
   });
 
   it("affiche un tiret plutot que de diviser par zero", () => {
@@ -179,6 +183,35 @@ describe("calculer", () => {
     const loyer = charge("Loyer", "fixe", 3100);
     expect(calculer([], [loyer], [], "2026-12-01", "2026-12-31").totalCharges).toBe(3100);
     expect(calculer([], [loyer], [], "2026-12-01", "2026-12-10").totalCharges).toBe(1000);
+  });
+});
+
+describe("bornesFinance", () => {
+  it("ignore tout ce qui precede le premier jour suivi", () => {
+    expect(bornesFinance("2026-12-01", "2026-12-31", "2026-12-24")).toEqual({
+      debut: "2026-12-24",
+      fin: "2026-12-31",
+      precedente: { debut: "2026-12-24", fin: "2026-12-23" },
+    });
+  });
+
+  it("Maximum part du premier jour suivi", () => {
+    expect(bornesFinance(undefined, "2026-12-24", "2026-12-24").debut).toBe("2026-12-24");
+  });
+
+  it("rend une periode vide si elle est entierement avant", () => {
+    const b = bornesFinance("2026-12-23", "2026-12-23", "2026-12-24");
+    expect(b.debut > b.fin).toBe(true);
+    const r = calculer([], [charge("Loyer", "fixe", 3100)], [pub("p", "2026-11-30", "2026-12-06", 700)], b.debut, b.fin);
+    expect(r.parJour).toEqual([]);
+    expect(r.totalCharges).toBe(0);
+  });
+
+  it("garde une periode precedente apres le premier jour", () => {
+    expect(bornesFinance("2027-01-10", "2027-01-12", "2026-12-24").precedente).toEqual({
+      debut: "2027-01-07",
+      fin: "2027-01-09",
+    });
   });
 });
 
