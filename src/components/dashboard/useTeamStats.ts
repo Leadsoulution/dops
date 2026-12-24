@@ -61,6 +61,14 @@ export function periodBounds(range: Range): {
       return plage(moroccoDateShift(today, -6), today);
     case "Ce mois-ci":
       return plage(moroccoMonthStart(today), today);
+    case "Cette semaine": {
+      // Du lundi a aujourd'hui.
+      const [y, m, d] = today.split("-").map(Number);
+      const rang = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+      return plage(moroccoDateShift(today, -rang), today);
+    }
+    case "Cette annee":
+      return plage(`${today.slice(0, 4)}-01-01`, today);
     case "Personnalisee":
       return range.custom
         ? plage(

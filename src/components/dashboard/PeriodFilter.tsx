@@ -24,9 +24,12 @@ const RANGES = [
 export default function PeriodFilter({
   range,
   onChange,
+  ranges = RANGES,
 }: {
   range: Range;
   onChange: (range: Range) => void;
+  /** Les choix proposes ; par defaut ceux de la confirmation. */
+  ranges?: string[];
 }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -36,7 +39,7 @@ export default function PeriodFilter({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {RANGES.map((label) => (
+      {ranges.map((label) => (
         <div key={label} className="relative">
           <button
             onClick={() => {
