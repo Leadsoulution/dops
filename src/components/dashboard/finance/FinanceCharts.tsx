@@ -1,3 +1,7 @@
+"use client";
+
+import { useId, useState } from "react";
+
 /**
  * Les graphiques de la page Finance.
  *
@@ -47,6 +51,8 @@ export function LineChart({
   format: (n: number) => string;
   height?: number;
 }) {
+  const [survol, setSurvol] = useState<number | null>(null);
+  const id = useId().replace(/:/g, "");
   const W = 600;
   const H = height;
   const valeurs = series.flatMap((s) => s.data.filter((v): v is number => v !== null));
@@ -57,61 +63,131 @@ export function LineChart({
   const x = (i: number) => (n <= 1 ? W / 2 : (i / (n - 1)) * W);
   const y = (v: number) => H - ((v - min) / etendue) * H;
 
-  const chemin = (data: (number | null)[]) => {
-    let d = "";
-    let ouvert = false;
+  /** Les morceaux continus d'une serie : un trou coupe la courbe. */
+  const morceaux = (data: (number | null)[]) => {
+    const liste: { i: number; v: number }[][] = [];
+    let courant: { i: number; v: number }[] = [];
     data.forEach((v, i) => {
       if (v === null) {
-        ouvert = false;
-        return;
-      }
-      d += `${ouvert ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
-      ouvert = true;
+        if (courant.length) liste.push(courant);
+        courant = [];
+      } else courant.push({ i, v });
     });
-    return d;
+    if (courant.length) liste.push(courant);
+    return liste;
   };
+  const ligne = (m: { i: number; v: number }[]) =>
+    m.map((p, k) => `${k ? "L" : "M"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
+  const aire = (m: { i: number; v: number }[]) =>
+    `${ligne(m)} L${x(m[m.length - 1].i).toFixed(1)},${y(0).toFixed(1)} L${x(m[0].i).toFixed(1)},${y(0).toFixed(1)} Z`;
+
+  const graduations = [max, min + etendue / 2, min].filter((v, i, t) => t.indexOf(v) === i);
+  const point = (i: number) => (n <= 1 ? 50 : (i / (n - 1)) * 100);
 
   return (
     <div>
       <Legende series={series} />
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-[200px] w-full overflow-visible">
-        {[0.25, 0.5, 0.75, 1].map((f) => (
-          <line key={f} x1={0} x2={W} y1={H * (1 - f)} y2={H * (1 - f)} stroke="#f3f4f6" strokeWidth={1} />
-        ))}
-        {min < 0 && <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="#d1d5db" strokeDasharray="4 4" strokeWidth={1} />}
-        {series.map((s) => (
-          <path
-            key={s.name}
-            d={chemin(s.data)}
-            fill="none"
-            stroke={s.color}
-            strokeWidth={2}
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-        {series.map((s) =>
-          s.data.map((v, i) =>
-            v === null || n > 45 ? null : (
-              <circle key={`${s.name}-${i}`} cx={x(i)} cy={y(v)} r={2.5} fill={s.color} vectorEffect="non-scaling-stroke" />
+      <div className="flex gap-2">
+        <div className="relative w-14 shrink-0 font-mono text-[10px] text-gray-400" style={{ height: H }}>
+          {graduations.map((v) => (
+            <span key={v} className="absolute right-0 -translate-y-1/2 truncate" style={{ top: `${(y(v) / H) * 100}%` }}>
+              {format(v)}
+            </span>
+          ))}
+        </div>
+        <div className="min-w-0 flex-1">
+        <div className="relative" style={{ height: H }} onMouseLeave={() => setSurvol(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full overflow-visible" style={{ height: H }}>
+            <defs>
+              {series.map((s, k) => (
+                <linearGradient key={s.name} id={`${id}-${k}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity="0.14" />
+                  <stop offset="100%" stopColor={s.color} stopOpacity="0" />
+                </linearGradient>
+              ))}
+            </defs>
+            {[0, 0.5, 1].map((f) => (
+              <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="#f3f4f6" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            ))}
+            {min < 0 && (
+              <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="#d1d5db" strokeDasharray="4 4" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            )}
+            {series.map((s, k) =>
+              morceaux(s.data).map((m, j) =>
+                // Une seule aire, sous la premiere courbe : plusieurs se brouilleraient.
+                k === 0 && m.length > 1 ? <path key={`${s.name}-a${j}`} d={aire(m)} fill={`url(#${id}-${k})`} stroke="none" /> : null
+              )
+            )}
+            {series.map((s) =>
+              morceaux(s.data).map((m, j) => (
+                <path
+                  key={`${s.name}-l${j}`}
+                  d={ligne(m)}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth={2.25}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))
+            )}
+            {survol !== null && (
+              <line x1={x(survol)} x2={x(survol)} y1={0} y2={H} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            )}
+            {labels.map((_, i) => (
+              <rect
+                key={i}
+                x={n <= 1 ? 0 : x(i) - W / (n - 1) / 2}
+                y={0}
+                width={n <= 1 ? W : W / (n - 1)}
+                height={H}
+                fill="transparent"
+                onMouseEnter={() => setSurvol(i)}
+              />
+            ))}
+          </svg>
+          {/* Les points sont en HTML : ils restent ronds quand le graphique s'etire. */}
+          {series.map((s) =>
+            s.data.map((v, i) =>
+              v === null || (n > 31 && survol !== i) ? null : (
+                <span
+                  key={`${s.name}-${i}`}
+                  className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-sm transition-all ${
+                    survol === i ? "h-3 w-3" : "h-2 w-2"
+                  }`}
+                  style={{ left: `${point(i)}%`, top: `${(y(v) / H) * 100}%`, background: s.color }}
+                />
+              )
             )
-          )
-        )}
-        {labels.map((l, i) => (
-          <rect
-            key={i}
-            x={n <= 1 ? 0 : x(i) - W / (n - 1) / 2}
-            y={0}
-            width={n <= 1 ? W : W / (n - 1)}
-            height={H}
-            fill="transparent"
-          >
-            <title>
-              {[l, ...series.map((s) => `${s.name} : ${s.data[i] === null ? "—" : format(s.data[i] as number)}`)].join("\n")}
-            </title>
-          </rect>
-        ))}
-      </svg>
-      <Axe labels={labels} />
+          )}
+          {survol !== null && (
+            <div
+              className="pointer-events-none absolute top-0 z-10 min-w-[150px] rounded-lg border border-gray-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur"
+              style={
+                point(survol) > 60
+                  ? { right: `${100 - point(survol)}%`, marginRight: 12 }
+                  : { left: `${point(survol)}%`, marginLeft: 12 }
+              }
+            >
+              <p className="mb-1 text-[11px] font-semibold text-gray-900">{labels[survol]}</p>
+              {series.map((s) => (
+                <p key={s.name} className="flex items-center justify-between gap-3 text-[11px] text-gray-500">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                    {s.name}
+                  </span>
+                  <span className="font-mono font-semibold text-gray-900">
+                    {s.data[survol] === null ? "—" : format(s.data[survol] as number)}
+                  </span>
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+        <Axe labels={labels} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -138,7 +214,7 @@ export function StackedBars({
           <div
             key={i}
             title={[l, ...series.map((s) => `${s.name} : ${format(s.data[i] ?? 0)}`), `Total : ${format(totaux[i])}`].join("\n")}
-            className="flex min-w-0 flex-1 flex-col-reverse overflow-hidden rounded-t-[3px]"
+            className="flex min-w-0 flex-1 cursor-default flex-col-reverse overflow-hidden rounded-t-[4px] transition-opacity hover:opacity-80"
             style={{ height: `${(totaux[i] / max) * 100}%` }}
           >
             {series.map((s) =>

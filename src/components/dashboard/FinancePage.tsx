@@ -2,15 +2,36 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
+  Banknote,
+  ChartColumn,
+  ChartPie,
+  CircleCheck,
+  Coins,
   DollarSign,
   Download,
+  Layers,
   Loader2,
+  MousePointerClick,
+  PackageCheck,
+  Percent,
   Plus,
+  Receipt,
   RefreshCw,
   SlidersHorizontal,
+  Table2,
+  Target,
+  TrendingDown,
+  TrendingUp,
   Truck,
+  Undo2,
+  Users,
+  Wallet,
+  type LucideIcon,
 } from "lucide-react";
+import DonutRing from "./DonutRing";
+import Sparkline from "./Sparkline";
 import PeriodFilter from "./PeriodFilter";
 import { periodBounds, type Range } from "./useTeamStats";
 import ChargesPanel from "./finance/ChargesPanel";
@@ -79,13 +100,28 @@ const boutonSecondaire =
 const boutonPrincipal =
   "flex items-center gap-1.5 rounded-lg bg-gray-900 px-3.5 py-2 text-[13px] font-medium text-white hover:bg-gray-800 disabled:opacity-50";
 
-function Evolution({ valeur, inverse = false }: { valeur: number | null; inverse?: boolean }) {
-  if (valeur === null) return <span className="text-[11.5px] text-gray-400">— vs periode prec.</span>;
+/** La pastille d'evolution, comme sur le Dashboard. */
+function Tendance({ valeur, inverse = false }: { valeur: number | null; inverse?: boolean }) {
+  if (valeur === null)
+    return (
+      <span
+        title="Pas de periode precedente a comparer"
+        className="shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-gray-400"
+      >
+        —
+      </span>
+    );
   const bon = inverse ? valeur <= 0 : valeur >= 0;
   return (
-    <span className={`text-[11.5px] font-medium ${bon ? "text-green-600" : "text-red-600"}`}>
+    <span
+      title="Evolution vs periode precedente"
+      className={`flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium ${
+        bon ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"
+      }`}
+    >
+      {valeur >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
       {valeur >= 0 ? "+" : ""}
-      {Math.round(valeur)} % <span className="font-normal text-gray-400">vs periode prec.</span>
+      {Math.round(valeur)}%
     </span>
   );
 }
@@ -96,19 +132,142 @@ function Kpi({
   evo,
   inverse,
   sous,
+  icone: Icone,
+  spark,
 }: {
   label: string;
   valeur: string;
   evo?: number | null;
   inverse?: boolean;
   sous?: string;
+  icone: LucideIcon;
+  spark?: number[];
+}) {
+  const bon = evo === null || evo === undefined ? true : inverse ? evo <= 0 : evo >= 0;
+  return (
+    <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white pt-3.5 transition-shadow hover:shadow-md">
+      <div className="px-3.5">
+        <div className="mb-2 flex items-start justify-between gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <p className="truncate text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">{label}</p>
+            {evo !== undefined && <Tendance valeur={evo} inverse={inverse} />}
+          </div>
+          <Icone className="h-4 w-4 shrink-0 text-gray-300" />
+        </div>
+        <p className="truncate font-mono text-[18px] font-semibold text-gray-900">{valeur}</p>
+        <p className="truncate text-[11px] text-gray-400">{sous ?? "\u00a0"}</p>
+      </div>
+      {spark && spark.length > 0 ? (
+        <Sparkline
+          data={spark}
+          positive={bon}
+          neutral={evo === null || evo === undefined}
+          width={160}
+          height={30}
+          className="mt-1 block h-[38px] w-full"
+        />
+      ) : (
+        <div className="h-3.5" />
+      )}
+    </div>
+  );
+}
+
+/** L'en-tete d'une carte : une pastille d'icone, un titre, une ligne d'aide. */
+function EnTete({
+  icone: Icone,
+  ton,
+  titre: texte,
+  sous,
+  action,
+}: {
+  icone: LucideIcon;
+  ton: string;
+  titre: string;
+  sous?: string;
+  action?: React.ReactNode;
 }) {
   return (
-    <div className={carte}>
-      <p className="text-[12px] font-medium text-gray-500">{label}</p>
-      <p className="mt-1 truncate text-[20px] font-semibold text-gray-900">{valeur}</p>
-      {sous && <p className="truncate text-[11.5px] text-gray-500">{sous}</p>}
-      {evo !== undefined && <Evolution valeur={evo} inverse={inverse} />}
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${ton}`}>
+          <Icone className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <h3 className={titre}>{texte}</h3>
+          {sous && <p className="text-[11.5px] text-gray-500">{sous}</p>}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Un taux en anneau ; "—" quand il n'y a rien a mesurer. */
+function Anneau({
+  label,
+  valeur,
+  detail: texte,
+  couleur,
+  evo,
+}: {
+  label: string;
+  valeur: number | null;
+  detail: string;
+  couleur: string;
+  evo: number | null;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/60 p-3">
+      {valeur === null ? (
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-[5px] border-gray-200 font-mono text-[13px] font-semibold text-gray-400">
+          —
+        </div>
+      ) : (
+        <DonutRing percent={Math.max(0, Math.min(100, valeur))} color={couleur} />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-[12px] font-semibold text-gray-900">{label}</p>
+        <p className="truncate font-mono text-[11.5px] text-gray-500">{texte}</p>
+      </div>
+      <Tendance valeur={evo} />
+    </div>
+  );
+}
+
+/** Une etape du parcours d'une commande, avec sa part des leads. */
+function Etape({
+  icone: Icone,
+  label,
+  valeur,
+  base,
+  couleur,
+  evo,
+  inverse,
+}: {
+  icone: LucideIcon;
+  label: string;
+  valeur: number;
+  base: number;
+  couleur: string;
+  evo?: number | null;
+  inverse?: boolean;
+}) {
+  const part = base > 0 ? Math.min(100, (valeur / base) * 100) : 0;
+  return (
+    <div className="min-w-0">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-gray-600">
+          <Icone className="h-3.5 w-3.5 shrink-0" style={{ color: couleur }} />
+          <span className="truncate">{label}</span>
+        </span>
+        {evo !== undefined && <Tendance valeur={evo} inverse={inverse} />}
+      </div>
+      <p className="font-mono text-[20px] font-semibold text-gray-900">{nombre(valeur)}</p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${part}%`, background: couleur }} />
+      </div>
+      <p className="mt-1 font-mono text-[10.5px] text-gray-400">{base > 0 ? `${Math.round(part)}% des leads` : "\u00a0"}</p>
     </div>
   );
 }
@@ -376,6 +535,9 @@ function Contenu({
   ];
 
   const profitPositif = calc.profit >= 0;
+  const marge = t.ca > 0 ? (calc.profit / t.ca) * 100 : null;
+  const partCharges = t.ca > 0 ? Math.min(100, (calc.totalCharges / t.ca) * 100) : calc.totalCharges > 0 ? 100 : 0;
+  const spark = (f: (g: JourCalcule) => number) => calc.parJour.map(f);
 
   return (
     <div className="mt-4 space-y-4">
@@ -426,50 +588,194 @@ function Contenu({
         </div>
       )}
 
-      {/* KPI */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      {/* Profit et indicateurs d'argent */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div
-          className={`col-span-2 rounded-xl border p-4 md:col-span-1 ${
-            profitPositif ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"
+          className={`relative col-span-2 flex flex-col overflow-hidden rounded-xl border pt-4 ${
+            profitPositif
+              ? "border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-white"
+              : "border-red-200 bg-gradient-to-br from-red-50 via-white to-white"
           }`}
         >
-          <p className={`text-[12px] font-medium ${profitPositif ? "text-green-700" : "text-red-700"}`}>Profit net</p>
-          <p className={`mt-1 truncate text-[24px] font-bold ${profitPositif ? "text-green-700" : "text-red-700"}`}>
-            {mad(calc.profit)}
-          </p>
-          <Evolution valeur={evolution(calc.profit, prec.profit)} />
+          <div className="px-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                    profitPositif ? "bg-emerald-100 text-emerald-600" : "bg-red-100 text-red-600"
+                  }`}
+                >
+                  <Wallet className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-500">Profit net</p>
+                  <p className="text-[11px] text-gray-400">CA − toutes les charges</p>
+                </div>
+              </div>
+              <Tendance valeur={evolution(calc.profit, prec.profit)} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p
+                className={`truncate font-mono text-[30px] font-bold leading-none ${
+                  profitPositif ? "text-emerald-600" : "text-red-600"
+                }`}
+              >
+                {mad(calc.profit)}
+              </p>
+              {marge !== null && (
+                <span
+                  className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-medium ${
+                    profitPositif ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
+                  }`}
+                >
+                  marge {Math.round(marge)}%
+                </span>
+              )}
+            </div>
+            {/* Ce que devient le CA : la part mangee par les charges, la part qui reste. */}
+            <div className="mt-4">
+              <div className="flex h-2 overflow-hidden rounded-full bg-gray-100">
+                <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${partCharges}%` }} />
+                <div
+                  className={`h-full transition-all duration-500 ${profitPositif ? "bg-emerald-500" : "bg-red-400"}`}
+                  style={{ width: `${100 - partCharges}%` }}
+                />
+              </div>
+              <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[11px] text-gray-500">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-blue-500" /> CA <b className="font-mono text-gray-800">{mad(t.ca)}</b>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-amber-400" /> Charges{" "}
+                  <b className="font-mono text-gray-800">{mad(calc.totalCharges)}</b>
+                </span>
+              </div>
+            </div>
+          </div>
+          <Sparkline
+            data={spark((g) => g.profit)}
+            positive={profitPositif}
+            width={320}
+            height={30}
+            className="mt-2 block h-[44px] w-full"
+          />
         </div>
-        <Kpi label="Chiffre d'affaires" valeur={mad(t.ca)} evo={evolution(t.ca, prec.totaux.ca)} sous={`${nombre(t.livrees)} livrees`} />
-        <Kpi label="Total charges" valeur={mad(calc.totalCharges)} evo={evolution(calc.totalCharges, prec.totalCharges)} inverse />
-        <Kpi label="Profit par livree" valeur={mad(calc.profitParLivree)} evo={evolution(calc.profitParLivree, prec.profitParLivree)} />
         <Kpi
+          icone={Banknote}
+          label="Chiffre d'affaires"
+          valeur={mad(t.ca)}
+          evo={evolution(t.ca, prec.totaux.ca)}
+          sous={`${nombre(t.livrees)} livrees`}
+          spark={spark((g) => g.ca)}
+        />
+        <Kpi
+          icone={Receipt}
+          label="Total charges"
+          valeur={mad(calc.totalCharges)}
+          evo={evolution(calc.totalCharges, prec.totalCharges)}
+          inverse
+          sous={`dont Ad Spend ${mad(calc.adSpend)}`}
+          spark={spark((g) => g.totalCharges)}
+        />
+        <Kpi
+          icone={Coins}
+          label="Profit par livree"
+          valeur={mad(calc.profitParLivree)}
+          evo={evolution(calc.profitParLivree, prec.profitParLivree)}
+          spark={spark((g) => (g.livrees > 0 ? g.profit / g.livrees : 0))}
+        />
+        <Kpi
+          icone={Target}
           label="ROAS"
           valeur={fois(calc.roas)}
           evo={evolution(calc.roas, prec.roas)}
-          sous={`CPL ${mad(calc.cpl)} · pub/livree ${mad(calc.pubParLivree)}`}
+          sous="CA / Ad Spend"
+          spark={spark((g) => (g.adSpend > 0 ? g.ca / g.adSpend : 0))}
         />
-        <Kpi label="ROI" valeur={pct(calc.roi)} evo={evolution(calc.roi, prec.roi)} sous="profit / total charges" />
+        <Kpi
+          icone={Percent}
+          label="ROI"
+          valeur={pct(calc.roi)}
+          evo={evolution(calc.roi, prec.roi)}
+          sous="profit / total charges"
+          spark={spark((g) => (g.totalCharges > 0 ? (g.profit / g.totalCharges) * 100 : 0))}
+        />
+        <Kpi
+          icone={MousePointerClick}
+          label="CPL"
+          valeur={mad(calc.cpl)}
+          evo={evolution(calc.cpl, prec.cpl)}
+          inverse
+          sous={`pub / livree ${mad(calc.pubParLivree)}`}
+          spark={spark((g) => (g.leads > 0 ? g.adSpend / g.leads : 0))}
+        />
       </div>
 
       {/* Volumes et taux */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
-        <Kpi label="Leads" valeur={nombre(t.leads)} evo={evolution(t.leads, prec.totaux.leads)} />
-        <Kpi label="Confirmees" valeur={nombre(t.confirmees)} evo={evolution(t.confirmees, prec.totaux.confirmees)} />
-        <Kpi label="Livrees" valeur={nombre(t.livrees)} evo={evolution(t.livrees, prec.totaux.livrees)} />
-        <Kpi label="Retours" valeur={nombre(t.retournees)} evo={evolution(t.retournees, prec.totaux.retournees)} inverse />
-        <Kpi label="En cours" valeur={nombre(t.enCours)} />
-        <Kpi
-          label="Taux de confirmation"
-          valeur={pct(calc.tauxConfirmation)}
-          sous={`${nombre(t.confirmees)} / ${nombre(t.leads)}`}
-          evo={evolution(calc.tauxConfirmation, prec.tauxConfirmation)}
-        />
-        <Kpi
-          label="Taux de livraison final Speedaf"
-          valeur={pct(calc.tauxLivraison)}
-          sous={`${nombre(t.speedafLivrees)} / ${nombre(t.speedafLivrees + t.speedafRetournees)} abouties`}
-          evo={evolution(calc.tauxLivraison, prec.tauxLivraison)}
-        />
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className={`${carte} xl:col-span-2`}>
+          <EnTete
+            icone={Activity}
+            ton="bg-blue-50 text-blue-600"
+            titre="Parcours des commandes"
+            sous="Du lead a la livraison, sur la periode"
+          />
+          <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+            <Etape
+              icone={Users}
+              label="Leads"
+              valeur={t.leads}
+              base={t.leads}
+              couleur="#3b82f6"
+              evo={evolution(t.leads, prec.totaux.leads)}
+            />
+            <Etape
+              icone={CircleCheck}
+              label="Confirmees"
+              valeur={t.confirmees}
+              base={t.leads}
+              couleur="#8b5cf6"
+              evo={evolution(t.confirmees, prec.totaux.confirmees)}
+            />
+            <Etape
+              icone={PackageCheck}
+              label="Livrees"
+              valeur={t.livrees}
+              base={t.leads}
+              couleur="#10b981"
+              evo={evolution(t.livrees, prec.totaux.livrees)}
+            />
+            <Etape
+              icone={Undo2}
+              label="Retours"
+              valeur={t.retournees}
+              base={t.leads}
+              couleur="#ef4444"
+              evo={evolution(t.retournees, prec.totaux.retournees)}
+              inverse
+            />
+            <Etape icone={Truck} label="En cours" valeur={t.enCours} base={t.leads} couleur="#0ea5e9" />
+          </div>
+        </div>
+        <div className={carte}>
+          <EnTete icone={ChartPie} ton="bg-violet-50 text-violet-600" titre="Taux" sous="Memes regles que la partie Confirmation" />
+          <div className="space-y-2.5">
+            <Anneau
+              label="Taux de confirmation"
+              valeur={calc.tauxConfirmation}
+              detail={`${nombre(t.confirmees)} / ${nombre(t.leads)} leads`}
+              couleur="#8b5cf6"
+              evo={evolution(calc.tauxConfirmation, prec.tauxConfirmation)}
+            />
+            <Anneau
+              label="Taux de livraison final Speedaf"
+              valeur={calc.tauxLivraison}
+              detail={`${nombre(t.speedafLivrees)} / ${nombre(t.speedafLivrees + t.speedafRetournees)} abouties`}
+              couleur="#0ea5e9"
+              evo={evolution(calc.tauxLivraison, prec.tauxLivraison)}
+            />
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -490,7 +796,7 @@ function Contenu({
       </div>
 
       <div className={carte}>
-        <h3 className={`${titre} mb-3`}>CA, charges et profit net</h3>
+        <EnTete icone={TrendingUp} ton="bg-emerald-50 text-emerald-600" titre="CA, charges et profit net" sous="Survolez la courbe pour voir le detail" />
         <LineChart
           labels={labels}
           format={mad}
@@ -504,12 +810,17 @@ function Contenu({
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className={carte}>
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className={titre}>Charges par categorie</h3>
-            <button onClick={ouvrirCharges} className="text-[12.5px] font-medium text-gray-600 underline">
-              Modifier
-            </button>
-          </div>
+          <EnTete
+            icone={Layers}
+            ton="bg-amber-50 text-amber-600"
+            titre="Charges par categorie"
+            sous="Ou part l'argent"
+            action={
+              <button onClick={ouvrirCharges} className={boutonSecondaire}>
+                <SlidersHorizontal className="h-3.5 w-3.5" /> Modifier
+              </button>
+            }
+          />
           <div className="overflow-x-auto">
             <table className="w-full text-[12.5px]">
               <thead>
@@ -522,7 +833,7 @@ function Contenu({
               </thead>
               <tbody>
                 {lignesCharges.map((r) => (
-                  <tr key={r.nom} className="border-b border-gray-50 last:border-0">
+                  <tr key={r.nom} className="border-b border-gray-50 transition-colors last:border-0 hover:bg-gray-50/70">
                     <td className="whitespace-nowrap py-2 pr-3 font-medium text-gray-900">
                       <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: r.couleur }} />
                       {r.nom}
@@ -530,7 +841,20 @@ function Contenu({
                     <td className={`py-2 pr-3 ${r.aRenseigner ? "text-amber-700" : "text-gray-500"}`}>{r.calcul}</td>
                     <td className="whitespace-nowrap py-2 pr-3 text-right font-semibold text-gray-900">{mad(r.total)}</td>
                     <td className="whitespace-nowrap py-2 text-right text-gray-500">
-                      {calc.totalCharges > 0 ? pct((r.total / calc.totalCharges) * 100) : "—"}
+                      <div className="flex items-center justify-end gap-2">
+                        <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-gray-100 sm:block">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${calc.totalCharges > 0 ? (r.total / calc.totalCharges) * 100 : 0}%`,
+                              background: r.couleur,
+                            }}
+                          />
+                        </div>
+                        <span className="w-9 font-mono">
+                          {calc.totalCharges > 0 ? pct((r.total / calc.totalCharges) * 100) : "—"}
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -546,7 +870,7 @@ function Contenu({
           </div>
         </div>
         <div className={carte}>
-          <h3 className={`${titre} mb-3`}>Charges dans le temps</h3>
+          <EnTete icone={ChartColumn} ton="bg-orange-50 text-orange-600" titre="Charges dans le temps" />
           <StackedBars
             labels={labels}
             format={mad}
@@ -556,7 +880,7 @@ function Contenu({
       </div>
 
       <div className={carte}>
-        <h3 className={`${titre} mb-3`}>Taux de confirmation et de livraison finale Speedaf</h3>
+        <EnTete icone={ChartPie} ton="bg-sky-50 text-sky-600" titre="Taux de confirmation et de livraison finale Speedaf" />
         <LineChart
           labels={labels}
           format={(n) => pct(n)}
@@ -625,8 +949,11 @@ function TableauPeriodes({
 
   return (
     <div className={carte}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className={titre}>Detail par {nom}</h3>
+      <EnTete
+        icone={Table2}
+        ton="bg-gray-100 text-gray-600"
+        titre={`Detail par ${nom}`}
+        action={
         <button
           onClick={() =>
             telechargerCsv(`finance-${data.debut}-${data.fin}-par-${groupement}.csv`, [
@@ -639,7 +966,8 @@ function TableauPeriodes({
         >
           <Download className="h-3.5 w-3.5" /> Export CSV
         </button>
-      </div>
+        }
+      />
       <div className="max-h-[460px] overflow-auto">
         <table className="w-full whitespace-nowrap text-[12.5px]">
           <thead className="sticky top-0 bg-white">
@@ -653,7 +981,7 @@ function TableauPeriodes({
           </thead>
           <tbody>
             {[...groupes].reverse().map((g) => (
-              <tr key={g.jour} className="border-b border-gray-50">
+              <tr key={g.jour} className="border-b border-gray-50 transition-colors hover:bg-gray-50/70">
                 {ligne(g, libelleGroupe(g.jour, groupement)).map((v, i) => (
                   <td
                     key={i}
@@ -704,11 +1032,16 @@ function Statistiques({
   };
   const { label, lignes } = sources[onglet];
   const visibles = tout ? lignes : lignes.slice(0, 15);
+  const caMax = Math.max(1, ...lignes.map((g) => g.ca));
 
   return (
     <div className={carte}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className={titre}>Statistiques</h3>
+      <EnTete
+        icone={ChartColumn}
+        ton="bg-indigo-50 text-indigo-600"
+        titre="Statistiques"
+        sous={`Par ${label.toLowerCase()}`}
+        action={
         <div className="flex rounded-lg bg-gray-100 p-1">
           {(Object.keys(sources) as Onglet[]).map((o) => (
             <button
@@ -725,7 +1058,8 @@ function Statistiques({
             </button>
           ))}
         </div>
-      </div>
+        }
+      />
       {lignes.length === 0 ? (
         <p className="py-6 text-center text-[12.5px] text-gray-400">Aucune commande sur cette periode.</p>
       ) : (
@@ -744,7 +1078,7 @@ function Statistiques({
             </thead>
             <tbody>
               {visibles.map((g) => (
-                <tr key={g.nom} className="border-b border-gray-50 last:border-0">
+                <tr key={g.nom} className="border-b border-gray-50 transition-colors last:border-0 hover:bg-gray-50/70">
                   <td className="max-w-[220px] truncate py-1.5 pr-4 font-medium text-gray-900" title={g.nom}>
                     {g.nom}
                   </td>
@@ -761,7 +1095,14 @@ function Statistiques({
                         : null
                     )}
                   </td>
-                  <td className="py-1.5 text-right font-semibold text-gray-900">{mad(g.ca)}</td>
+                  <td className="py-1.5 text-right font-semibold text-gray-900">
+                    <div className="flex items-center justify-end gap-2">
+                      <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-gray-100 sm:block">
+                        <div className="h-full rounded-full bg-blue-500" style={{ width: `${(g.ca / caMax) * 100}%` }} />
+                      </div>
+                      <span className="font-mono">{mad(g.ca)}</span>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
