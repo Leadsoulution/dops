@@ -10,6 +10,11 @@ export type Projet = {
   actif: boolean;
   /** L'adresse du logo, ou `null` : on affiche alors l'initiale dans la couleur. */
   logo?: string | null;
+  /**
+   * Le projet central regroupe les commandes de tous les projets :
+   * l'ouvrir, ou y etre affectee, montre aussi celles des autres.
+   */
+  central?: boolean;
 };
 
 /** L'initiale affichee a la place d'un logo absent. */
@@ -53,3 +58,13 @@ export function projetParDefaut(projets: Projet[]): string | undefined {
 /** Le cookie du projet choisi a l'entree, et sa valeur "tous les projets". */
 export const COOKIE_PROJET = "dops_projet";
 export const TOUS_LES_PROJETS = "tous";
+
+/**
+ * Les projets que couvrent ces projets : eux-memes, et tous les
+ * projets des qu'ils comptent le projet central.
+ */
+export function projetsCouverts(ids: string[], projets: Projet[]): string[] {
+  const central = projets.find((p) => p.central);
+  if (central && ids.includes(central.id)) return projets.map((p) => p.id);
+  return ids;
+}

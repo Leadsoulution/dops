@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estCouleur, projetDeLaSource, projetParDefaut } from "./projets";
+import { estCouleur, projetDeLaSource, projetParDefaut, projetsCouverts } from "./projets";
 
 const P = (id: string, actif = true) => ({ id, nom: id, couleur: "#2563eb", actif });
 
@@ -29,5 +29,19 @@ describe("estCouleur", () => {
     expect(estCouleur("#16a34a")).toBe(true);
     expect(estCouleur("red")).toBe(false);
     expect(estCouleur("#fff")).toBe(false);
+  });
+});
+
+describe("projetsCouverts", () => {
+  const tous = [{ ...P("loora"), central: true }, P("carolina"), P("autre")];
+  it("le projet central couvre tous les projets", () => {
+    expect(projetsCouverts(["loora"], tous)).toEqual(["loora", "carolina", "autre"]);
+  });
+  it("un autre projet ne couvre que lui-meme", () => {
+    expect(projetsCouverts(["carolina"], tous)).toEqual(["carolina"]);
+    expect(projetsCouverts([], tous)).toEqual([]);
+  });
+  it("sans projet central, rien ne s'etend", () => {
+    expect(projetsCouverts(["a"], [P("a"), P("b")])).toEqual(["a"]);
   });
 });

@@ -109,7 +109,8 @@ export default function ChoixProjet() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold text-gray-900">{p.nom}</span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-gray-500">
-                    <span className="h-2 w-2 rounded-full" style={{ background: p.couleur }} /> Ouvrir ce projet
+                    <span className="h-2 w-2 rounded-full" style={{ background: p.couleur }} />{" "}
+                    {p.central ? "Les commandes de tous les projets" : "Ouvrir ce projet"}
                   </span>
                 </span>
                 {envoi === p.id ? (
@@ -119,7 +120,8 @@ export default function ChoixProjet() {
                 )}
               </button>
             ))}
-            {projets.length > 1 && (
+            {/* Le projet central fait deja office de "tous les projets". */}
+            {projets.length > 1 && !projets.some((p) => p.central) && (
               <button
                 onClick={() => choisir(TOUS_LES_PROJETS)}
                 disabled={envoi !== null}

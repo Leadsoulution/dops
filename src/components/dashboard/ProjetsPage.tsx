@@ -231,6 +231,14 @@ export default function ProjetsPage() {
                         p.actif ? "text-gray-900" : "text-gray-400"
                       }`}
                     />
+                    {p.central && (
+                      <span
+                        title="Regroupe les commandes de tous les projets"
+                        className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700"
+                      >
+                        Central · tous les projets
+                      </span>
+                    )}
                     <span className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-[11px] text-gray-600">
                       {(commandes[p.id] ?? 0).toLocaleString("fr-FR")} commandes
                     </span>

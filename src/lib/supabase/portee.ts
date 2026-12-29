@@ -2,6 +2,8 @@ import "server-only";
 import { getSessionProfile } from "./auth";
 import { getConfigAssignationCachee } from "./assignation";
 import { groupeDe } from "@/lib/assignment/config";
+import { listerProjetsCaches } from "./projets";
+import { projetsCouverts } from "@/lib/projets";
 
 /**
  * Ce qu'une personne a le droit de voir des commandes.
@@ -83,7 +85,9 @@ export async function porteeCourante(): Promise<Portee> {
   // qu'une cloison grande ouverte.
   const config = await getConfigAssignationCachee().catch(() => null);
   const agents = config ? groupeDe(config, profile.name) : [profile.name];
-  return { agents, projets: profile.projets ?? [] };
+  // Affectee au projet central, elle voit les commandes de tous les projets.
+  const projets = await listerProjetsCaches().catch(() => []);
+  return { agents, projets: projetsCouverts(profile.projets ?? [], projets) };
 }
 
 /**

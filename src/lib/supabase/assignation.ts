@@ -16,7 +16,7 @@ import {
 import type { Compteurs } from "@/lib/assignment/regles";
 import type { Actor } from "./lead-events";
 import { parseLeadDate } from "@/components/dashboard/leads-data";
-import { agentsParProjet } from "./projets";
+import { agentsParProjet, listerProjetsCaches } from "./projets";
 
 /*
  * Qui travaille sur quel projet, relu au plus une fois par minute pour
@@ -41,7 +41,13 @@ async function autorisesPour(projetId: string | null | undefined): Promise<strin
   if (!projetId) return undefined;
   const e = await equipes().catch(() => null);
   if (!e) return undefined;
-  return [...e.admins, ...(e.parProjet.get(projetId) ?? [])];
+  // Les agentes du projet central travaillent sur toutes les commandes.
+  const central = (await listerProjetsCaches().catch(() => [])).find((p) => p.central);
+  return [
+    ...e.admins,
+    ...(e.parProjet.get(projetId) ?? []),
+    ...(central && central.id !== projetId ? (e.parProjet.get(central.id) ?? []) : []),
+  ];
 }
 
 /**

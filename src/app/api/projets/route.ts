@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { compterCommandesParProjet, creerProjet, listerProjets } from "@/lib/supabase/projets";
-import { COULEURS_PROJET, estCouleur } from "@/lib/projets";
+import { COULEURS_PROJET, estCouleur, projetsCouverts } from "@/lib/projets";
 
 /**
  * Les projets. Un administrateur les voit tous, avec leur nombre de
@@ -14,7 +14,8 @@ export async function GET() {
   try {
     const tous = await listerProjets();
     if (profile.role !== "Admin") {
-      return NextResponse.json({ projets: tous.filter((p) => profile.projets.includes(p.id)) });
+      const siens = projetsCouverts(profile.projets, tous);
+      return NextResponse.json({ projets: tous.filter((p) => siens.includes(p.id)) });
     }
     return NextResponse.json({ projets: tous, commandes: await compterCommandesParProjet(tous) });
   } catch (error) {

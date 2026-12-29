@@ -391,7 +391,7 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                           {p.id === choix && <Check className="h-3.5 w-3.5 text-gray-900" />}
                         </button>
                       ))}
-                      {projets.length > 1 && (
+                      {projets.length > 1 && !projets.some((p) => p.central) && (
                         <button
                           onClick={() => choix !== null && changerDeProjet(TOUS_LES_PROJETS)}
                           disabled={changement !== null}

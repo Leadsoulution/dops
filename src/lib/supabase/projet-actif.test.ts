@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let cookie: string | undefined;
 let portee: unknown;
 let profil: unknown;
+let projets: { id: string; central?: boolean }[] = [];
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (cookie === undefined ? undefined : { value: cookie }) }),
 }));
 vi.mock("./portee", () => ({ porteeCourante: async () => portee }));
 vi.mock("./auth", () => ({ getSessionProfile: async () => profil }));
+vi.mock("./projets", () => ({ listerProjetsCaches: async () => projets }));
 
 import { porteeActive, projetChoisi, projetsAffiches } from "./projet-actif";
 
@@ -16,6 +18,7 @@ beforeEach(() => {
   cookie = undefined;
   portee = null;
   profil = null;
+  projets = [{ id: "P1" }, { id: "P2" }, { id: "P9" }];
 });
 
 describe("le projet choisi a l'entree", () => {
@@ -49,5 +52,21 @@ describe("le projet choisi a l'entree", () => {
     expect(await projetsAffiches()).toEqual(["P1", "P2"]);
     profil = { role: "Admin", projets: [] };
     expect(await projetsAffiches()).toBeNull();
+  });
+
+  it("ouvrir le projet central montre tous les projets", async () => {
+    projets = [{ id: "LOORA", central: true }, { id: "CAROLINA" }];
+    cookie = "LOORA";
+    expect(await projetChoisi()).toBeNull();
+    expect(await porteeActive()).toBeNull();
+    // Carolina, elle, ne montre que les siennes.
+    cookie = "CAROLINA";
+    expect(await porteeActive()).toEqual({ agents: null, projets: ["CAROLINA"] });
+  });
+
+  it("une agente du projet central voit les chiffres de tous les projets", async () => {
+    projets = [{ id: "LOORA", central: true }, { id: "CAROLINA" }];
+    profil = { role: "Agent", projets: ["LOORA"] };
+    expect(await projetsAffiches()).toEqual(["LOORA", "CAROLINA"]);
   });
 });

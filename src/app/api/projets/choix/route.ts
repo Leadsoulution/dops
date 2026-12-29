@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { listerProjets } from "@/lib/supabase/projets";
-import { projetChoisi } from "@/lib/supabase/projet-actif";
-import { COOKIE_PROJET, TOUS_LES_PROJETS } from "@/lib/projets";
+import { projetOuvert } from "@/lib/supabase/projet-actif";
+import { COOKIE_PROJET, projetsCouverts, TOUS_LES_PROJETS } from "@/lib/projets";
 
 /**
  * Le projet choisi a l'entree. GET : les projets proposes a la
@@ -13,7 +13,9 @@ async function proposes() {
   const profile = await getSessionProfile();
   if (!profile) return null;
   const tous = (await listerProjets()).filter((p) => p.actif);
-  const projets = profile.role === "Admin" ? tous : tous.filter((p) => profile.projets.includes(p.id));
+  // Affectee au projet central, une agente peut ouvrir chacun des projets.
+  const siens = projetsCouverts(profile.projets, tous);
+  const projets = profile.role === "Admin" ? tous : tous.filter((p) => siens.includes(p.id));
   return { profile, projets };
 }
 
@@ -21,7 +23,7 @@ export async function GET() {
   try {
     const p = await proposes();
     if (!p) return NextResponse.json({ error: "Non connecte." }, { status: 401 });
-    const choix = await projetChoisi();
+    const choix = await projetOuvert();
     return NextResponse.json({
       projets: p.projets,
       choix: choix && p.projets.some((x) => x.id === choix) ? choix : null,

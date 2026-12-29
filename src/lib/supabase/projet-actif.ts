@@ -2,7 +2,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { getSessionProfile } from "./auth";
 import { porteeCourante, type Portee } from "./portee";
-import { COOKIE_PROJET, TOUS_LES_PROJETS } from "@/lib/projets";
+import { listerProjetsCaches } from "./projets";
+import { COOKIE_PROJET, projetsCouverts, TOUS_LES_PROJETS } from "@/lib/projets";
 
 /**
  * Le projet choisi a l'entree dans l'application.
@@ -14,8 +15,19 @@ import { COOKIE_PROJET, TOUS_LES_PROJETS } from "@/lib/projets";
  * sien ne verrait rien de plus : le filtre ne fait que retrancher.
  */
 
-/** L'identifiant du projet choisi, ou `null` pour tous les projets. */
+/**
+ * L'identifiant du projet choisi, ou `null` pour tous les projets. Le
+ * projet central vaut "tous" : il regroupe les commandes de chacun.
+ */
 export async function projetChoisi(): Promise<string | null> {
+  const valeur = (await cookies()).get(COOKIE_PROJET)?.value;
+  if (!valeur || valeur === TOUS_LES_PROJETS) return null;
+  const projets = await listerProjetsCaches().catch(() => []);
+  return projets.find((p) => p.id === valeur)?.central ? null : valeur;
+}
+
+/** Le projet ouvert tel que choisi, central compris (pour l'afficher). */
+export async function projetOuvert(): Promise<string | null> {
   const valeur = (await cookies()).get(COOKIE_PROJET)?.value;
   return !valeur || valeur === TOUS_LES_PROJETS ? null : valeur;
 }
@@ -39,6 +51,6 @@ export async function porteeActive(): Promise<Portee> {
 export async function projetsAffiches(): Promise<string[] | null> {
   const [profile, choix] = await Promise.all([getSessionProfile().catch(() => null), projetChoisi()]);
   if (!profile || profile.role === "Admin") return choix ? [choix] : null;
-  const siens = profile.projets ?? [];
+  const siens = projetsCouverts(profile.projets ?? [], await listerProjetsCaches().catch(() => []));
   return choix ? siens.filter((p) => p === choix) : siens;
 }
