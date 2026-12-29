@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLead, listLeads, updateLead, updateLeads } from "@/lib/supabase/leads";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { dansLaPortee, porteeCourante } from "@/lib/supabase/portee";
+import { porteeActive, projetChoisi } from "@/lib/supabase/projet-actif";
 import { listerProjetsCaches } from "@/lib/supabase/projets";
 import { projetDeLaSource } from "@/lib/projets";
 import { getSessionProfile } from "@/lib/supabase/auth";
@@ -22,7 +23,7 @@ export async function GET() {
   try {
     // Chaque agente ne recoit que ses commandes ; un administrateur
     // recoit tout. Le tri se fait dans la requete, pas a l'affichage.
-    return NextResponse.json({ leads: await listLeads(await porteeCourante()) });
+    return NextResponse.json({ leads: await listLeads(await porteeActive()) });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },
@@ -58,7 +59,9 @@ export async function POST(request: NextRequest) {
      */
     const portee = await porteeCourante();
     const projets = await listerProjetsCaches();
-    let projetId = projetDeLaSource(body.projetId, projets);
+    // Sans choix dans le formulaire : le projet ouvert dans l'application.
+    let projetId =
+      projetDeLaSource(body.projetId, projets) ?? projetDeLaSource(await projetChoisi(), projets);
     if (portee !== null) {
       if (portee.projets.length === 0) {
         return NextResponse.json(

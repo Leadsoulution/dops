@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, FolderKanban, Globe, Loader2, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { AlertTriangle, FolderKanban, Globe, ImagePlus, Loader2, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import ProjetLogo from "./ProjetLogo";
 import Switch from "./Switch";
 import SelectDropdown from "./SelectDropdown";
 import ConfirmDialog from "./ConfirmDialog";
@@ -49,6 +50,77 @@ function Pastilles({ valeur, onChange }: { valeur: string; onChange: (c: string)
           style={{ background: c }}
         />
       ))}
+    </div>
+  );
+}
+
+/**
+ * Le logo d'un projet, a cliquer pour en deposer un nouveau. L'image
+ * part dans le stockage des images, et son adresse sur le projet.
+ */
+function LogoModifiable({
+  projet,
+  onLogo,
+  onErreur,
+}: {
+  projet: Projet;
+  onLogo: (logo: string | null) => Promise<void>;
+  onErreur: (message: string) => void;
+}) {
+  const [envoi, setEnvoi] = useState(false);
+
+  async function deposer(fichier: File) {
+    if (fichier.size > 5 * 1024 * 1024) {
+      onErreur("Le logo depasse 5 Mo.");
+      return;
+    }
+    setEnvoi(true);
+    try {
+      const form = new FormData();
+      form.append("file", fichier);
+      const res = await fetch("/api/uploads", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.file?.url) throw new Error(data.error ?? "Envoi du logo impossible.");
+      await onLogo(data.file.url);
+    } catch (e) {
+      onErreur(e instanceof Error ? e.message : "Envoi du logo impossible.");
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  return (
+    <div className="group relative shrink-0">
+      <label
+        className="relative block cursor-pointer"
+        title={projet.logo ? "Changer le logo" : "Ajouter un logo"}
+      >
+        <ProjetLogo nom={projet.nom} couleur={projet.couleur} logo={projet.logo} taille={40} />
+        <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100">
+          {envoi ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+        </span>
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          disabled={envoi}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void deposer(f);
+          }}
+        />
+      </label>
+      {projet.logo && !envoi && (
+        <button
+          type="button"
+          onClick={() => void onLogo(null)}
+          title="Retirer le logo"
+          className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-white text-gray-500 shadow ring-1 ring-gray-200 hover:text-red-600 group-hover:flex"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      )}
     </div>
   );
 }
@@ -140,14 +212,14 @@ export default function ProjetsPage() {
               <div className="border-b border-gray-100 px-4 py-3">
                 <h3 className="text-h3 font-semibold text-gray-900">Vos projets</h3>
                 <p className="text-[11.5px] text-gray-500">
-                  Renommez un projet en cliquant sur son nom. Un projet desactive garde ses commandes.
+                  Cliquez sur le logo pour en deposer un, sur le nom pour le renommer. Un projet desactive garde ses commandes.
                 </p>
               </div>
               <ul className="divide-y divide-gray-100">
                 {projets.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                     <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
-                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: p.couleur }} />
+                    <LogoModifiable projet={p} onLogo={(logo) => modifier(p.id, { logo })} onErreur={setErreur} />
                     <input
                       defaultValue={p.nom}
                       onBlur={(e) => {

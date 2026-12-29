@@ -235,13 +235,25 @@ export async function catalogueImage(
   return null;
 }
 
-export async function listProducts(): Promise<StockProduct[]> {
+/**
+ * Les produits, ceux des projets donnes seulement (et ceux qui servent
+ * a tous, sans projet). `null` : tous les produits.
+ */
+export async function listProducts(projets: string[] | null = null): Promise<StockProduct[]> {
   const supabase = getSupabaseServerClient();
-  const { data, error } = await supabase
+  let requete = supabase
     .from("products")
     .select(COLUMNS)
     .order("quantity", { ascending: false })
     .order("ref", { ascending: true });
+  if (projets !== null) {
+    // Des identifiants verifies (uuid) : rien d'autre n'entre dans le filtre.
+    const ids = projets.filter((p) => /^[0-9a-f-]{36}$/i.test(p));
+    requete = ids.length
+      ? requete.or(`project_id.is.null,project_id.in.(${ids.join(",")})`)
+      : requete.is("project_id", null);
+  }
+  const { data, error } = await requete;
 
   if (error) throw new Error(error.message);
   return (data as ProductRow[]).map(toProduct);
@@ -259,7 +271,10 @@ function assertStockIsShippable(input: Partial<ProductInput>) {
   }
 }
 
-export async function createProduct(input: ProductInput): Promise<StockProduct> {
+export async function createProduct(
+  input: ProductInput,
+  projetId: string | null = null
+): Promise<StockProduct> {
   if (!input.name?.trim()) throw new Error("Le nom du produit est requis.");
   if (!input.ref?.trim()) throw new Error("La reference (SKU) est requise.");
   assertStockIsShippable(input);
@@ -267,7 +282,7 @@ export async function createProduct(input: ProductInput): Promise<StockProduct> 
   const supabase = getSupabaseServerClient();
   const { data, error } = await supabase
     .from("products")
-    .insert({ ...toRow(input), source: "manuel" })
+    .insert({ ...toRow(input), source: "manuel", project_id: projetId })
     .select(COLUMNS)
     .single();
 

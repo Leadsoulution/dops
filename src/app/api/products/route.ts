@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { projetChoisi, projetsAffiches } from "@/lib/supabase/projet-actif";
 import { createProduct, listProducts } from "@/lib/supabase/products";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 
@@ -9,7 +10,7 @@ function notConfigured() {
 export async function GET() {
   if (!isSupabaseServerConfigured) return notConfigured();
   try {
-    return NextResponse.json({ products: await listProducts() });
+    return NextResponse.json({ products: await listProducts(await projetsAffiches()) });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   if (!isSupabaseServerConfigured) return notConfigured();
   try {
     const body = await request.json();
-    return NextResponse.json({ product: await createProduct(body) }, { status: 201 });
+    return NextResponse.json({ product: await createProduct(body, await projetChoisi()) }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },

@@ -15,7 +15,11 @@ import {
   LogOut,
   AlertTriangle,
   RefreshCw,
+  Check,
+  Layers,
 } from "lucide-react";
+import ProjetLogo from "./ProjetLogo";
+import { TOUS_LES_PROJETS, type Projet } from "@/lib/projets";
 import OrderWatcher from "./OrderWatcher";
 import NotificationNudge from "./NotificationNudge";
 import {
@@ -71,6 +75,45 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const [profile, setProfile] = useState<SessionProfile | null>(null);
   const { signOut, signingOut } = useSignOut();
   const [stats, setStats] = useState<LeadStats | null>(null);
+  // Les projets proposes et celui qui est ouvert (`null` : tous).
+  const [projets, setProjets] = useState<Projet[]>([]);
+  const [choix, setChoix] = useState<string | null>(null);
+  const [changement, setChangement] = useState<string | null>(null);
+
+  useEffect(() => {
+    let annule = false;
+    fetch("/api/projets/choix")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (annule || !data) return;
+        setProjets(data.projets ?? []);
+        setChoix(data.choix ?? null);
+      })
+      .catch(() => {
+        /* Sans liste, le menu n'affiche pas de projets. */
+      });
+    return () => {
+      annule = true;
+    };
+  }, []);
+
+  async function changerDeProjet(projetId: string) {
+    setChangement(projetId);
+    try {
+      const res = await fetch("/api/projets/choix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projetId }),
+      });
+      if (!res.ok) throw new Error();
+      // Toute la page se relit avec le nouveau projet.
+      window.location.reload();
+    } catch {
+      setChangement(null);
+    }
+  }
+
+  const projetOuvert = projets.find((p) => p.id === choix) ?? null;
 
   /**
    * Compteurs de commandes, relus toutes les trente secondes : une
@@ -306,13 +349,20 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
               >
                 {initials(profile?.name)}
               </span>
-              <span className="hidden text-[13px] font-medium text-gray-700 lg:inline">
-                {profile?.name ?? "..."}
+              <span className="hidden text-left leading-tight lg:block">
+                <span className="block text-[13px] font-medium text-gray-700">
+                  {profile?.name ?? "..."}
+                </span>
+                {projets.length > 0 && (
+                  <span className="block max-w-[140px] truncate text-[11px] text-gray-400">
+                    {projetOuvert?.nom ?? "Tous les projets"}
+                  </span>
+                )}
               </span>
               <ChevronDown className="hidden h-3.5 w-3.5 text-gray-400 lg:block" />
             </button>
             {userMenuOpen && (
-              <div className="absolute right-0 top-full z-30 mt-1 w-52 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+              <div className="absolute right-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
                 <div className="border-b border-gray-100 px-3 py-2">
                   <p className="truncate text-[13px] font-medium text-gray-800">
                     {profile?.name ?? "Utilisateur"}
@@ -321,6 +371,44 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                     {profile?.email ?? ""}
                   </p>
                 </div>
+                {projets.length > 0 && (
+                  <div className="border-b border-gray-100 py-1">
+                    <p className="px-3 pb-1 pt-1 text-[10.5px] font-semibold tracking-wide text-gray-400">
+                      PROJETS
+                    </p>
+                    <div className="max-h-64 overflow-y-auto">
+                      {projets.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => p.id !== choix && changerDeProjet(p.id)}
+                          disabled={changement !== null}
+                          className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-gray-50 ${
+                            p.id === choix ? "bg-gray-50" : ""
+                          }`}
+                        >
+                          <ProjetLogo nom={p.nom} couleur={p.couleur} logo={p.logo} taille={28} className="rounded-lg" />
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-gray-800">{p.nom}</span>
+                          {p.id === choix && <Check className="h-3.5 w-3.5 text-gray-900" />}
+                        </button>
+                      ))}
+                      {projets.length > 1 && (
+                        <button
+                          onClick={() => choix !== null && changerDeProjet(TOUS_LES_PROJETS)}
+                          disabled={changement !== null}
+                          className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-gray-50 ${
+                            choix === null ? "bg-gray-50" : ""
+                          }`}
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-900 text-white">
+                            <Layers className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-gray-800">Tous les projets</span>
+                          {choix === null && <Check className="h-3.5 w-3.5 text-gray-900" />}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <Link
                   href="/parametres"
                   onClick={() => setUserMenuOpen(false)}

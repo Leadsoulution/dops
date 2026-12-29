@@ -67,6 +67,8 @@ export type Depense = {
   debut: string;
   fin: string;
   note: string | null;
+  /** Le projet dont la depense fait la pub ou les frais. */
+  projetId?: string | null;
 };
 
 /** Les comptes d'une journee, commandes rattachees a leur date de creation. */
@@ -235,7 +237,7 @@ export function appliquerMontant(
  * la depense de ces jours.
  */
 export function conflitsPub(
-  nouvelle: Pick<Depense, "type" | "plateforme" | "debut" | "fin">,
+  nouvelle: Pick<Depense, "type" | "plateforme" | "debut" | "fin" | "projetId">,
   existantes: Depense[],
   ignorer?: string
 ): Depense[] {
@@ -245,6 +247,8 @@ export function conflitsPub(
       d.id !== ignorer &&
       d.type === "pub" &&
       d.plateforme === nouvelle.plateforme &&
+      // Deux boutiques ont chacune leurs campagnes sur la meme plateforme.
+      (d.projetId ?? null) === (nouvelle.projetId ?? null) &&
       d.debut <= nouvelle.fin &&
       d.fin >= nouvelle.debut
   );

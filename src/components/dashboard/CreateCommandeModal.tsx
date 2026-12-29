@@ -139,13 +139,15 @@ export default function CreateCommandeModal({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/projets")
+    // Le projet ouvert dans l'application est propose d'abord.
+    fetch("/api/projets/choix")
       .then((res) => res.json())
       .then((data) => {
         if (cancelled || !Array.isArray(data.projets)) return;
-        const actifs = (data.projets as Projet[]).filter((p) => p.actif);
+        const actifs = data.projets as Projet[];
         setProjets(actifs);
-        if (actifs[0]) setProjetId((v) => v || actifs[0].id);
+        const defaut = actifs.find((p) => p.id === data.choix) ?? actifs[0];
+        if (defaut) setProjetId((v) => v || defaut.id);
       })
       .catch(() => {
         /* Sans liste, le serveur pose le projet. */

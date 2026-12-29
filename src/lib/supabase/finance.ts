@@ -93,7 +93,12 @@ function montantCommande(amount: string | null): number {
 
 const jourDe = (iso: string) => moroccoDate(new Date(iso));
 
-export async function lireResume(fromDay?: string, toDay?: string): Promise<Resume> {
+export async function lireResume(
+  fromDay?: string,
+  toDay?: string,
+  /** Les projets a compter ; `null` : tous. */
+  projets: string[] | null = null
+): Promise<Resume> {
   const supabase = getSupabaseServerClient();
   // Rien avant FINANCE_DEBUT ; "Maximum" part de ce jour-la.
   const { debut, fin, precedente } = bornesFinance(fromDay, toDay ?? moroccoDate());
@@ -105,8 +110,8 @@ export async function lireResume(fromDay?: string, toDay?: string): Promise<Resu
   const courante = moroccoSpan(debut, fin);
 
   const [leads, charges, depenses, profilsRes, evenements] = await Promise.all([
-    fetchAll<LeadRow>(() =>
-      supabase
+    fetchAll<LeadRow>(() => {
+      const requete = supabase
         .from("leads")
         .select(
           "id,reference,status,created_at,tracking_number,delivery_status_code,carrier,amount,product_name,utm_source,ville"
@@ -114,10 +119,11 @@ export async function lireResume(fromDay?: string, toDay?: string): Promise<Resu
         .gte("created_at", tout.from)
         .lte("created_at", tout.to)
         .order("created_at", { ascending: true })
-        .order("id", { ascending: true })
-    ),
+        .order("id", { ascending: true });
+      return projets === null ? requete : requete.in("project_id", projets);
+    }),
     lireCharges(),
-    lireDepenses(),
+    lireDepenses(projets),
     supabase.from("profiles").select("id,name,role"),
     // Le journal des statuts sert a rattacher chaque commande a un
     // agent. Un geste est toujours posterieur a la creation de la
@@ -365,16 +371,23 @@ async function ecrireMontants(id: string, montants: Montant[]) {
 
 // ─── Depenses ──────────────────────────────────────────────────────
 
-type DepenseRow = Omit<Depense, "montant"> & { montant: number | string };
+type DepenseRow = Omit<Depense, "montant" | "projetId"> & { montant: number | string; project_id: string | null };
 
-export async function lireDepenses(): Promise<Depense[]> {
-  const { data, error } = await getSupabaseServerClient()
+/** Les depenses des projets donnes ; `null` : toutes. */
+export async function lireDepenses(projets: string[] | null = null): Promise<Depense[]> {
+  let requete = getSupabaseServerClient()
     .from("finance_depenses")
-    .select("id,type,plateforme,libelle,montant,debut,fin,note")
+    .select("id,type,plateforme,libelle,montant,debut,fin,note,project_id")
     .order("debut", { ascending: false })
     .order("created_at", { ascending: false });
+  if (projets !== null) requete = requete.in("project_id", projets);
+  const { data, error } = await requete;
   if (error) throw new Error(error.message);
-  return ((data ?? []) as DepenseRow[]).map((d) => ({ ...d, montant: Number(d.montant) }));
+  return ((data ?? []) as DepenseRow[]).map(({ project_id, ...d }) => ({
+    ...d,
+    montant: Number(d.montant),
+    projetId: project_id,
+  }));
 }
 
 export type SaisieDepense = {
@@ -385,6 +398,7 @@ export type SaisieDepense = {
   debut: string;
   fin: string;
   note: string | null;
+  projetId: string | null;
 };
 
 /**
@@ -403,17 +417,19 @@ export async function enregistrerDepense(
 ) {
   const supabase = getSupabaseServerClient();
   const conflits = conflitsPub(saisie, await lireDepenses(), options.id);
+  const { projetId, ...reste } = saisie;
+  const ligne = { ...reste, project_id: projetId };
   if (conflits.length && !options.remplacer) {
     throw new RefusFinance("Des jours sont deja saisis pour cette plateforme.", 409, conflits);
   }
 
   if (options.id) {
-    const { error } = await supabase.from("finance_depenses").update(saisie).eq("id", options.id);
+    const { error } = await supabase.from("finance_depenses").update(ligne).eq("id", options.id);
     if (error) throw new Error(error.message);
   } else {
     const { error } = await supabase
       .from("finance_depenses")
-      .insert({ ...saisie, created_by: createdBy });
+      .insert({ ...ligne, created_by: createdBy });
     if (error) throw new Error(error.message);
   }
 

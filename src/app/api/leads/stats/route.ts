@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { getSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
-import { porteeCourante, restreindre } from "@/lib/supabase/portee";
+import { restreindre } from "@/lib/supabase/portee";
+import { porteeActive } from "@/lib/supabase/projet-actif";
 
 /**
  * Compteurs de l'en-tete.
@@ -33,7 +34,7 @@ export async function GET() {
      * annoncerait deux mille commandes a quelqu'un qui n'en voit que
      * trente.
      */
-    const portee = await porteeCourante();
+    const portee = await porteeActive();
     // `head: true` ne ramene que le compte, pas les lignes.
     const compte = () =>
       supabase.from("leads").select("id", { count: "exact", head: true });

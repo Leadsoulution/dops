@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import ProjetLogo from "../ProjetLogo";
+import type { Projet } from "@/lib/projets";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import { moroccoDate } from "@/lib/morocco-day";
 import { PLATEFORMES, semaineDe, type Depense, type Plateforme } from "@/lib/finance/profit";
@@ -38,6 +40,33 @@ export default function DepenseModal({
   const [note, setNote] = useState(initiale?.note ?? "");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  /*
+   * Le projet de la depense. Un projet ouvert dans l'application la
+   * prend ; avec "Tous les projets", on le choisit ici. La pub d'une
+   * boutique ne doit pas peser sur le profit d'une autre.
+   */
+  const [projets, setProjets] = useState<Projet[]>([]);
+  const [projetOuvert, setProjetOuvert] = useState<string | null>(null);
+  const [projetId, setProjetId] = useState<string | null>(initiale?.projetId ?? null);
+
+  useEffect(() => {
+    let annule = false;
+    fetch("/api/projets/choix")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (annule || !data) return;
+        const liste: Projet[] = data.projets ?? [];
+        setProjets(liste);
+        setProjetOuvert(data.choix ?? null);
+        setProjetId((v) => v ?? data.choix ?? liste[0]?.id ?? null);
+      })
+      .catch(() => {
+        /* Le serveur pose le projet ouvert. */
+      });
+    return () => {
+      annule = true;
+    };
+  }, []);
   // Les saisies en cause, valables pour la plateforme et les jours
   // auxquels elles ont ete trouvees : changer l'un ou l'autre les oublie.
   const [trouves, setTrouves] = useState<{ cle: string; liste: Depense[] } | null>(null);
@@ -49,7 +78,7 @@ export default function DepenseModal({
         ? semaine
         : { debut: jour, fin: jour }
       : { debut: jour, fin: fin && fin >= jour ? fin : jour };
-  const cle = `${type}|${plateforme}|${bornes.debut}|${bornes.fin}`;
+  const cle = `${type}|${plateforme}|${bornes.debut}|${bornes.fin}|${projetId ?? ""}`;
   const conflits = trouves?.cle === cle ? trouves.liste : null;
 
   async function enregistrer(remplacer: boolean) {
@@ -79,6 +108,7 @@ export default function DepenseModal({
         debut: bornes.debut,
         fin: bornes.fin,
         note: note.trim() || null,
+        projetId,
         remplacer,
       }
     );
@@ -114,6 +144,28 @@ export default function DepenseModal({
         </div>
 
         <div className="space-y-3.5 px-5 pb-5 pt-1">
+          {projets.length > 1 && (projetOuvert === null || initiale) && (
+            <div>
+              <span className={libelleChamp}>Projet</span>
+              <div className="flex flex-wrap gap-1.5">
+                {projets.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setProjetId(p.id)}
+                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[12.5px] font-medium ${
+                      projetId === p.id
+                        ? "border-gray-900 bg-gray-900 text-white"
+                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    <ProjetLogo nom={p.nom} couleur={p.couleur} logo={p.logo} taille={18} className="rounded-md" />
+                    {p.nom}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {!initiale && (
             <div className="flex rounded-lg bg-gray-100 p-1">
               <button className={onglet(type === "pub")} onClick={() => setType("pub")}>

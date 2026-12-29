@@ -26,10 +26,15 @@ import { proxy } from "./proxy";
  * Une requete entrante minimale, de la forme que le garde consomme :
  * cookies, URL et chemin.
  */
-function request(pathname: string) {
+function request(pathname: string, projet: string | null = "tous") {
   const url = new URL(`https://orderly.host${pathname}`);
   return {
-    cookies: { getAll: () => [], set: vi.fn() },
+    cookies: {
+      getAll: () => [],
+      set: vi.fn(),
+      // Le projet choisi a l'entree ; `null` : pas encore choisi.
+      get: (nom: string) => (nom === "dops_projet" && projet ? { value: projet } : undefined),
+    },
     nextUrl: { pathname: url.pathname, search: url.search },
     url: url.toString(),
     headers: new Headers(),
@@ -78,6 +83,19 @@ describe("proxy", () => {
     getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
     const res = await proxy(request("/"));
     expect(res.status).toBe(200);
+  });
+
+  it("fait choisir un projet a l'entree, puis ouvre la page demandee", async () => {
+    getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    const res = await proxy(request("/products", null));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("https://orderly.host/choisir-projet?suite=%2Fproducts");
+  });
+
+  it("ne renvoie pas l'ecran de choix vers lui-meme, ni les routes d'API", async () => {
+    getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    expect((await proxy(request("/choisir-projet", null))).status).toBe(200);
+    expect((await proxy(request("/api/leads", null))).status).toBe(200);
   });
 
   it("renvoie vers /login quand la session est refusee", async () => {

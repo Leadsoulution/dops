@@ -16,7 +16,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/projets/[i
   const { id } = await ctx.params;
   try {
     const body = await request.json().catch(() => ({}));
-    const changes: { nom?: string; couleur?: string; actif?: boolean } = {};
+    const changes: { nom?: string; couleur?: string; actif?: boolean; logo?: string | null } = {};
     if (body.nom !== undefined) {
       const nom = typeof body.nom === "string" ? body.nom.trim() : "";
       if (!nom || nom.length > 60) {
@@ -29,6 +29,13 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/projets/[i
       changes.couleur = body.couleur;
     }
     if (body.actif !== undefined) changes.actif = body.actif === true;
+    if (body.logo !== undefined) {
+      // Une image deposee par la page Projets (une adresse web), ou rien.
+      if (body.logo !== null && !(typeof body.logo === "string" && /^https?:\/\/\S{1,500}$/.test(body.logo))) {
+        return NextResponse.json({ error: "Logo invalide." }, { status: 400 });
+      }
+      changes.logo = body.logo;
+    }
     return NextResponse.json({ projet: await modifierProjet(id, changes) });
   } catch (error) {
     return NextResponse.json(

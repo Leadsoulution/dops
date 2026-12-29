@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { adminSeulement } from "@/lib/ads/guard";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { lireCharges, lireDepenses, RefusFinance, type SaisieDepense } from "@/lib/supabase/finance";
+import { projetChoisi, projetsAffiches } from "@/lib/supabase/projet-actif";
+import { listerProjetsCaches } from "@/lib/supabase/projets";
+import { projetDeLaSource, projetParDefaut } from "@/lib/projets";
 import { estBase, estJour, estPlateforme, type Base } from "@/lib/finance/profit";
 
 /**
@@ -33,7 +36,10 @@ export async function avecAdmin(traiter: (qui: { id: string }) => Promise<unknow
 
 /** Apres une ecriture : les listes a jour, pour recalculer tout de suite. */
 export async function listes() {
-  const [charges, depenses] = await Promise.all([lireCharges(), lireDepenses()]);
+  const [charges, depenses] = await Promise.all([
+    lireCharges(),
+    projetsAffiches().then((p) => lireDepenses(p)),
+  ]);
   return { charges, depenses };
 }
 
@@ -80,7 +86,21 @@ export function lireSaisie(corps: Record<string, unknown>): SaisieDepense {
   const note = typeof corps.note === "string" && corps.note.trim() ? corps.note.trim().slice(0, 300) : null;
   if (type === "pub") {
     if (!estPlateforme(corps.plateforme)) throw new RefusFinance("Plateforme invalide.");
-    return { type, plateforme: corps.plateforme, libelle: null, montant: lireMontant(corps.montant), debut, fin, note };
+    return { type, plateforme: corps.plateforme, libelle: null, montant: lireMontant(corps.montant), debut, fin, note, projetId: null };
   }
-  return { type, plateforme: null, libelle: lireNom(corps.libelle), montant: lireMontant(corps.montant), debut, fin, note };
+  return { type, plateforme: null, libelle: lireNom(corps.libelle), montant: lireMontant(corps.montant), debut, fin, note, projetId: null };
+}
+
+/**
+ * Le projet d'une depense : celui choisi dans la fenetre s'il existe,
+ * sinon le projet ouvert, sinon le projet par defaut.
+ */
+export async function projetDeLaDepense(corps: Record<string, unknown>): Promise<string | null> {
+  const projets = await listerProjetsCaches();
+  return (
+    projetDeLaSource(corps.projetId, projets) ??
+    projetDeLaSource(await projetChoisi(), projets) ??
+    projetParDefaut(projets) ??
+    null
+  );
 }

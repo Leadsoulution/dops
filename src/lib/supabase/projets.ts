@@ -8,14 +8,14 @@ import type { Projet } from "@/lib/projets";
  * des projets qui leur sont affectes (voir `portee.ts`).
  */
 
-type ProjetRow = { id: string; nom: string; couleur: string; actif: boolean; created_at: string };
+type ProjetRow = { id: string; nom: string; couleur: string; actif: boolean; logo: string | null; created_at: string };
 
-const versProjet = (r: ProjetRow): Projet => ({ id: r.id, nom: r.nom, couleur: r.couleur, actif: r.actif });
+const versProjet = (r: ProjetRow): Projet => ({ id: r.id, nom: r.nom, couleur: r.couleur, actif: r.actif, logo: r.logo });
 
 export async function listerProjets(): Promise<Projet[]> {
   const { data, error } = await getSupabaseServerClient()
     .from("projects")
-    .select("id,nom,couleur,actif,created_at")
+    .select("id,nom,couleur,actif,logo,created_at")
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
   if (error) throw new Error(error.message);
@@ -47,7 +47,7 @@ export async function creerProjet(nom: string, couleur: string): Promise<Projet>
   const { data, error } = await getSupabaseServerClient()
     .from("projects")
     .insert({ nom, couleur })
-    .select("id,nom,couleur,actif,created_at")
+    .select("id,nom,couleur,actif,logo,created_at")
     .single();
   oublier();
   if (error) throw new Error(messageDoublon(error.message));
@@ -56,13 +56,13 @@ export async function creerProjet(nom: string, couleur: string): Promise<Projet>
 
 export async function modifierProjet(
   id: string,
-  changes: { nom?: string; couleur?: string; actif?: boolean }
+  changes: { nom?: string; couleur?: string; actif?: boolean; logo?: string | null }
 ): Promise<Projet> {
   const { data, error } = await getSupabaseServerClient()
     .from("projects")
     .update(changes)
     .eq("id", id)
-    .select("id,nom,couleur,actif,created_at")
+    .select("id,nom,couleur,actif,logo,created_at")
     .single();
   oublier();
   if (error) throw new Error(messageDoublon(error.message));

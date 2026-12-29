@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { projetsAffiches } from "@/lib/supabase/projet-actif";
 import { listProducts, syncProductsFromStock } from "@/lib/supabase/products";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { getStock } from "@/lib/forcelog/client";
@@ -39,7 +40,7 @@ export async function POST() {
     );
 
     const synced = await syncProductsFromStock(items);
-    return NextResponse.json({ synced, products: await listProducts() });
+    return NextResponse.json({ synced, products: await listProducts(await projetsAffiches()) });
   } catch (error) {
     const message =
       error instanceof ForceLogApiError

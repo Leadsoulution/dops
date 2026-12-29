@@ -3,7 +3,19 @@
  * base.
  */
 
-export type Projet = { id: string; nom: string; couleur: string; actif: boolean };
+export type Projet = {
+  id: string;
+  nom: string;
+  couleur: string;
+  actif: boolean;
+  /** L'adresse du logo, ou `null` : on affiche alors l'initiale dans la couleur. */
+  logo?: string | null;
+};
+
+/** L'initiale affichee a la place d'un logo absent. */
+export function initialeProjet(nom: string): string {
+  return (nom.trim()[0] ?? "?").toUpperCase();
+}
 
 /** Les couleurs proposees a la creation d'un projet. */
 export const COULEURS_PROJET = [
@@ -37,3 +49,7 @@ export function projetDeLaSource(projetId: unknown, projets: { id: string }[]): 
 export function projetParDefaut(projets: Projet[]): string | undefined {
   return (projets.find((p) => p.actif) ?? projets[0])?.id;
 }
+
+/** Le cookie du projet choisi a l'entree, et sa valeur "tous les projets". */
+export const COOKIE_PROJET = "dops_projet";
+export const TOUS_LES_PROJETS = "tous";

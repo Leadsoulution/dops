@@ -1,5 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { COOKIE_PROJET } from "@/lib/projets";
+
+/** L'ecran de choix du projet, a l'entree dans l'application. */
+const CHOIX_PROJET = "/choisir-projet";
 
 /**
  * Garde d'entree de l'application.
@@ -141,6 +145,29 @@ export async function proxy(request: NextRequest) {
 
   if (user && pathname === "/login") {
     return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  /*
+   * L'entree dans l'application passe par le choix du projet.
+   *
+   * Le choix vit dans un cookie de session : sans lui, la page demandee
+   * attend que la personne ait choisi, puis s'ouvre. Les routes d'API
+   * n'y sont pas soumises — sans choix, elles montrent tous les projets
+   * permis.
+   */
+  if (
+    user &&
+    !pathname.startsWith("/api/") &&
+    !isPublic(pathname) &&
+    pathname !== CHOIX_PROJET &&
+    !request.cookies.get(COOKIE_PROJET)?.value
+  ) {
+    const choix = new URL(CHOIX_PROJET, request.url);
+    if (pathname !== "/") choix.searchParams.set("suite", `${pathname}${search}`);
+    const redirection = NextResponse.redirect(choix);
+    // Un jeton rafraichi en chemin doit quand meme atteindre le navigateur.
+    for (const c of response.cookies.getAll()) redirection.cookies.set(c);
+    return redirection;
   }
 
   return response;

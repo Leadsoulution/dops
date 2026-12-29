@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { getFollowUps } from "@/lib/supabase/follow-up";
-import { porteeCourante } from "@/lib/supabase/portee";
+import { porteeActive } from "@/lib/supabase/projet-actif";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { MARQUAGES_MAX } from "@/lib/follow-up";
 
@@ -21,7 +21,7 @@ export async function GET() {
   }
   try {
     return NextResponse.json(
-      await getFollowUps(profile.id, await porteeCourante())
+      await getFollowUps(profile.id, await porteeActive())
     );
   } catch (error) {
     return NextResponse.json(

@@ -94,18 +94,21 @@ function daysBetween(from: Date, to: Date): string[] {
 
 export async function getDashboardKpis(
   from?: string,
-  to?: string
+  to?: string,
+  /** Les projets a compter ; `null` : tous. */
+  projets: string[] | null = null
 ): Promise<{ kpis: Kpi[]; costsKnown: number; costsTotal: number }> {
   const supabase = getSupabaseServerClient();
 
   const [leads, products, cities] = await Promise.all([
-    fetchAll<LeadRow>(() =>
-      supabase
+    fetchAll<LeadRow>(() => {
+      const requete = supabase
         .from("leads")
         .select(
           "created_at,status,ville,amount,item_count,product_name,stock_items,tracking_number,delivery_status_code"
-        )
-    ),
+        );
+      return projets === null ? requete : requete.in("project_id", projets);
+    }),
     supabase.from("products").select("name,forcelog_ref,cost_supplier"),
     supabase.from("cities").select("key,name,aliases,tariff").eq("active", true),
   ]);
