@@ -3,7 +3,7 @@ import { getSessionProfile } from "@/lib/supabase/auth";
 import { getSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { saveIntegrationSettings } from "@/lib/supabase/integrations";
 import { getPaymentRate, getPaymentReport } from "@/lib/supabase/confirmation-pay";
-import { porteeCourante } from "@/lib/supabase/portee";
+import { porteeActive } from "@/lib/supabase/projet-actif";
 
 /**
  * Suivi du paiement des agents de confirmation.
@@ -38,7 +38,8 @@ export async function GET(request: NextRequest) {
 
   try {
     return NextResponse.json({
-      ...(await getPaymentReport(from, to, await porteeCourante())),
+      // Seules les commandes du projet ouvert (Loora, le central, les montre toutes).
+      ...(await getPaymentReport(from, to, await porteeActive())),
       /** Pointer un paiement : ouvert a tous. */
       canPay: true,
       /** Defaire un pointage, changer le tarif : administrateurs seuls. */
