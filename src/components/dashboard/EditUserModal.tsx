@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import Toggle from "./Toggle";
 import SelectDropdown from "./SelectDropdown";
 import SectionAccessPicker from "./SectionAccessPicker";
+import ProjetsPicker from "./ProjetsPicker";
 import { effectiveAccess } from "@/lib/access";
 import { roleOptions } from "./users-data";
 import type { TeamMember } from "./users-data";
@@ -31,6 +32,7 @@ export default function EditUserModal({
   const [active, setActive] = useState(member.status === "Actif");
   const [role, setRole] = useState(member.role);
   const [pageAccess, setPageAccess] = useState<string[]>(member.pageAccess);
+  const [projets, setProjets] = useState<string[]>(member.projets ?? []);
 
   function handleSave() {
     onSave({
@@ -42,6 +44,7 @@ export default function EditUserModal({
       role,
       permissions: { suiviLivraison, importsExcel, creationProspects },
       pageAccess: effectiveAccess({ role, pageAccess }),
+      projets,
     });
   }
 
@@ -113,6 +116,8 @@ export default function EditUserModal({
             value={pageAccess}
             onChange={setPageAccess}
           />
+
+          <ProjetsPicker role={role} value={projets} onChange={setProjets} />
 
           {role === "Agent" && (
             <>

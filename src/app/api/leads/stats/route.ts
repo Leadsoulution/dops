@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { getSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
-import { porteeCourante } from "@/lib/supabase/portee";
+import { porteeCourante, restreindre } from "@/lib/supabase/portee";
 
 /**
  * Compteurs de l'en-tete.
@@ -41,8 +41,8 @@ export async function GET() {
     const toutes = compte();
     const acceptees = compte().in("status", CONFIRMED);
     const [total, confirmees] = await Promise.all([
-      portee === null ? toutes : toutes.in("assigned_to", portee),
-      portee === null ? acceptees : acceptees.in("assigned_to", portee),
+      restreindre(toutes, portee),
+      restreindre(acceptees, portee),
     ]);
 
     if (total.error) throw new Error(total.error.message);

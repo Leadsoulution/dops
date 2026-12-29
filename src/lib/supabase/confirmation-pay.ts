@@ -4,7 +4,7 @@ import { resolveAttribution } from "./attribution";
 import { fetchAll } from "./page";
 import { imageOfOrder, productImageIndex } from "@/lib/product-image";
 import { getIntegrationSettings } from "./integrations";
-import type { Portee } from "./portee";
+import { restreindre, type Portee } from "./portee";
 
 /**
  * Paiement des agents de confirmation.
@@ -143,9 +143,7 @@ export async function getPaymentReport(
           "id,reference,client,product_name,product_label,stock_items,ville,amount,tracking_number,delivery_status,delivery_status_code,delivery_date,confirmation_paid_at,confirmation_paid_amount,confirmation_paid_by"
         )
         .eq("delivery_status_code", DELIVERED);
-      return pourAgent === null
-        ? requete
-        : requete.in("assigned_to", pourAgent);
+      return restreindre(requete, pourAgent);
     }),
     supabase.from("profiles").select("id,name,role"),
     supabase

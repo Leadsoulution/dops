@@ -83,6 +83,8 @@ export type WooStore = {
   url: string;
   key: string;
   secret: string;
+  /** Le projet ou entrent ses commandes. Absent : le projet par defaut. */
+  projetId?: string;
 };
 
 type StoreStocke = {
@@ -90,6 +92,7 @@ type StoreStocke = {
   url?: string;
   key?: string;
   secret?: string;
+  projetId?: string;
 };
 
 /** Le domaine, qui sert d'identifiant. */
@@ -143,6 +146,7 @@ export async function getWooStores(): Promise<WooStore[]> {
         url,
         key: String(b.key),
         secret: String(b.secret),
+        projetId: typeof b.projetId === "string" ? b.projetId : undefined,
       };
     });
 }

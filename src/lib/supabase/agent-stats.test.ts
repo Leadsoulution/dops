@@ -62,15 +62,19 @@ function stubTables(profiles: Profile[], leads: Lead[], events: Event[]) {
     }
 
     if (table === "leads") {
-      // `.in("assigned_to", ...)` n'arrive que sous cloison : sans
-      // elle, la lecture part directement en tranches.
-      return {
-        select: () => ({
-          ...sliceable(leads),
-          in: (_col: string, noms: string[]) =>
-            sliceable(leads.filter((l) => noms.includes(l.assigned_to ?? ""))),
-        }),
-      };
+      // `.in(...)` n'arrive que sous cloison : sans elle, la lecture
+      // part directement en tranches. Toutes ces commandes sont du
+      // projet "P1".
+      const filtrable = (lignes: Lead[]): object => ({
+        ...sliceable(lignes),
+        in: (col: string, valeurs: string[]) =>
+          filtrable(
+            lignes.filter((l) =>
+              valeurs.includes(col === "project_id" ? "P1" : (l.assigned_to ?? ""))
+            )
+          ),
+      });
+      return { select: () => filtrable(leads) };
     }
 
     // `lead_events` se lit avec des bornes de date puis par tranches.
@@ -525,19 +529,19 @@ describe("getAgentStats sous cloison", () => {
 
   it("ne montre que les fiches du groupe", async () => {
     deuxAgentes();
-    const { agents } = await getAgentStats(undefined, undefined, ["Alice"]);
+    const { agents } = await getAgentStats(undefined, undefined, { agents: ["Alice"], projets: ["P1"] });
     expect(agents.map((a) => a.name)).toEqual(["Alice"]);
   });
 
   it("montre les deux fiches a qui travaille avec les deux", async () => {
     deuxAgentes();
-    const { agents } = await getAgentStats(undefined, undefined, ["Alice", "Bob"]);
+    const { agents } = await getAgentStats(undefined, undefined, { agents: ["Alice", "Bob"], projets: ["P1"] });
     expect(agents.map((a) => a.name).sort()).toEqual(["Alice", "Bob"]);
   });
 
   it("ne compte que les commandes du groupe dans le total", async () => {
     deuxAgentes();
-    const { team } = await getAgentStats(undefined, undefined, ["Alice"]);
+    const { team } = await getAgentStats(undefined, undefined, { agents: ["Alice"], projets: ["P1"] });
     expect(team.treated).toBe(1);
     expect(team.confirmed).toBe(1);
   });
@@ -546,7 +550,7 @@ describe("getAgentStats sous cloison", () => {
     deuxAgentes();
     // Celle d'Alice est livree, celle de Bob est retournee : sans
     // cloison le taux tomberait a 50%.
-    const { delivery } = await getAgentStats(undefined, undefined, ["Alice"]);
+    const { delivery } = await getAgentStats(undefined, undefined, { agents: ["Alice"], projets: ["P1"] });
     expect(delivery.delivered).toBe(1);
     expect(delivery.returned).toBe(0);
     expect(delivery.rate).toBe(100);

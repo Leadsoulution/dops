@@ -3,7 +3,9 @@ import { imageOfOrder, productImageIndex } from "@/lib/product-image";
 import { getCarrierRouting } from "./carriers";
 import { carrierFacturant, carrierOfLead } from "@/lib/carriers/registry";
 import { fetchAll } from "./page";
-import type { Portee } from "./portee";
+import { restreindre, type Portee } from "./portee";
+import { listerProjetsCaches } from "./projets";
+import { projetParDefaut, type Projet } from "@/lib/projets";
 import { emit } from "@/lib/webhooks/send";
 import { cityKey, tariffByCityForm } from "./cities";
 import {
@@ -62,6 +64,7 @@ type LeadRow = {
   restocked_at: string | null;
   woo_order_id: number | null;
   woo_store: string | null;
+  project_id: string | null;
   last_modified_by: string | null;
   last_modified_at: string | null;
 };
@@ -111,6 +114,7 @@ function toLead(row: LeadRow, campagnes?: Map<string, string>): Lead {
     restockedAt: row.restocked_at ?? undefined,
     wooOrderId: row.woo_order_id ?? undefined,
     wooStore: row.woo_store ?? undefined,
+    projetId: row.project_id ?? undefined,
     lastModifiedBy: row.last_modified_by ?? undefined,
     lastModifiedAt: row.last_modified_at ?? undefined,
   };
@@ -176,6 +180,8 @@ export function toRow(lead: Partial<Lead>): Partial<LeadRow> {
     row.restocked_at = lead.restockedAt || null;
   if (lead.wooOrderId !== undefined) row.woo_order_id = lead.wooOrderId ?? null;
   if (lead.wooStore !== undefined) row.woo_store = lead.wooStore || null;
+  // Vide, la base pose le projet par defaut (a la creation seulement).
+  if (lead.projetId) row.project_id = lead.projetId;
   // D'ou vient la commande. La boutique le renseigne elle-meme a
   // l'import ; une commande saisie a la main le tient de l'agent, qui
   // sait par quel canal le client est arrive.
@@ -184,7 +190,7 @@ export function toRow(lead: Partial<Lead>): Partial<LeadRow> {
 }
 
 const COLUMNS =
-  "id,reference,product_label,product_name,item_count,client,phone,source,assigned_to,amount,status,shipping,date,ville,tarif,quartier,adresse,tracking_number,tracking_error,delivery_status,delivery_status_code,payment_status,deliverer,deliverer_phone,delivery_date,parcel_type,stock_items,carrier,customer_note,followup_interest,followup_by,followup_at,followup_note,restocked_at,woo_order_id,woo_store,utm_source,utm_medium,utm_campaign,utm_content,last_modified_by,last_modified_at";
+  "id,reference,product_label,product_name,item_count,client,phone,source,assigned_to,amount,status,shipping,date,ville,tarif,quartier,adresse,tracking_number,tracking_error,delivery_status,delivery_status_code,payment_status,deliverer,deliverer_phone,delivery_date,parcel_type,stock_items,carrier,customer_note,followup_interest,followup_by,followup_at,followup_note,restocked_at,woo_order_id,woo_store,project_id,utm_source,utm_medium,utm_campaign,utm_content,last_modified_by,last_modified_at";
 
 export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
   const supabase = getSupabaseServerClient();
@@ -196,6 +202,9 @@ export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
   // Lancee avant la lecture des commandes, attendue apres : les deux
   // requetes ne se doivent rien.
   const campagnesPromise = nomsDesCampagnes();
+  // Le nom et la couleur du projet de chaque commande. Illisibles, la
+  // liste s'affiche quand meme, sans etiquette.
+  const projetsPromise = listerProjetsCaches().catch(() => []);
 
   /*
    * La portee est posee dans la requete, pas apres.
@@ -211,7 +220,7 @@ export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
       .select(COLUMNS)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true });
-    return pourAgent === null ? requete : requete.in("assigned_to", pourAgent);
+    return restreindre(requete, pourAgent);
   });
 
   /*
@@ -221,7 +230,10 @@ export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
    * requete qui ne depend de rien.
    */
   const campagnes = await campagnesPromise;
-  const leads = await withProductImages(data.map((r) => toLead(r, campagnes)));
+  const leads = avecProjets(
+    await withProductImages(data.map((r) => toLead(r, campagnes))),
+    await projetsPromise
+  );
   return withCityTariffs(leads);
 }
 
@@ -268,7 +280,7 @@ export async function listLeadApercus(
       .select("id,status,delivery_status,payment_status,tracking_number,assigned_to")
       .order("created_at", { ascending: false })
       .order("id", { ascending: true });
-    return pourAgent === null ? requete : requete.in("assigned_to", pourAgent);
+    return restreindre(requete, pourAgent);
   });
 
   return data.map((r) => ({
@@ -405,6 +417,25 @@ async function withCityTariffs(leads: Lead[]): Promise<Lead[]> {
   });
 }
 
+/** Le nom et la couleur du projet, pour l'etiquette de la liste. */
+function avecProjets(leads: Lead[], projets: Projet[]): Lead[] {
+  if (projets.length === 0) return leads;
+  const parId = new Map(projets.map((p) => [p.id, p]));
+  return leads.map((l) => {
+    const p = l.projetId ? parId.get(l.projetId) : undefined;
+    return p ? { ...l, projet: p.nom, projetCouleur: p.couleur } : l;
+  });
+}
+
+/**
+ * Une commande renvoyee a l'ecran apres une ecriture garde son
+ * etiquette : sans elle, la ligne la perdrait jusqu'au prochain
+ * rechargement.
+ */
+async function nommerProjet(lead: Lead): Promise<Lead> {
+  return avecProjets([lead], await listerProjetsCaches().catch(() => []))[0];
+}
+
 /** Retrouve une commande par son numero de suivi ForceLog (pour le webhook). */
 export async function findLeadByTrackingNumber(
   trackingNumber: string
@@ -422,6 +453,13 @@ export async function findLeadByTrackingNumber(
 
 export async function createLead(lead: Partial<Lead>): Promise<Lead> {
   const supabase = getSupabaseServerClient();
+
+  // Le projet est pose avant l'attribution : c'est lui qui dit a qui la
+  // commande peut aller.
+  if (!lead.projetId) {
+    const projetId = projetParDefaut(await listerProjetsCaches().catch(() => []));
+    if (projetId) lead = { ...lead, projetId };
+  }
 
   /*
    * L'attribution automatique, si elle est en service.
@@ -443,7 +481,7 @@ export async function createLead(lead: Partial<Lead>): Promise<Lead> {
     .single();
 
   if (error) throw new Error(error.message);
-  const cree = toLead(data as LeadRow);
+  const cree = await nommerProjet(toLead(data as LeadRow));
 
   // Une commande saisie a la main previent l'exterieur comme une
   // commande venue de la boutique : c'est la meme nouvelle.
@@ -465,7 +503,7 @@ export async function updateLead(
     .single();
 
   if (error) throw new Error(error.message);
-  return toLead(data as LeadRow);
+  return nommerProjet(toLead(data as LeadRow));
 }
 
 export async function updateLeads(
@@ -480,7 +518,10 @@ export async function updateLeads(
     .select(COLUMNS);
 
   if (error) throw new Error(error.message);
-  return (data as LeadRow[]).map((r) => toLead(r));
+  return avecProjets(
+    (data as LeadRow[]).map((r) => toLead(r)),
+    await listerProjetsCaches().catch(() => [])
+  );
 }
 
 /**
@@ -516,7 +557,7 @@ export async function clearTracking(id: string): Promise<Lead> {
     .single();
 
   if (error) throw new Error(error.message);
-  return toLead(data as LeadRow);
+  return nommerProjet(toLead(data as LeadRow));
 }
 
 export async function deleteLead(id: string): Promise<void> {

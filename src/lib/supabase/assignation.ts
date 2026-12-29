@@ -16,6 +16,33 @@ import {
 import type { Compteurs } from "@/lib/assignment/regles";
 import type { Actor } from "./lead-events";
 import { parseLeadDate } from "@/components/dashboard/leads-data";
+import { agentsParProjet } from "./projets";
+
+/*
+ * Qui travaille sur quel projet, relu au plus une fois par minute pour
+ * les memes raisons que le reglage : une rafale d'import n'apprendrait
+ * rien de plus a chaque commande.
+ */
+let cacheEquipes: { val: Awaited<ReturnType<typeof agentsParProjet>>; expire: number } | null = null;
+
+async function equipes() {
+  if (cacheEquipes && cacheEquipes.expire > Date.now()) return cacheEquipes.val;
+  const val = await agentsParProjet();
+  cacheEquipes = { val, expire: Date.now() + 60_000 };
+  return val;
+}
+
+/**
+ * Les personnes a qui une commande de ce projet peut aller : les
+ * agentes du projet, et les administrateurs, qui voient tout. Sans
+ * projet connu, ou equipes illisibles, personne n'est ecarte.
+ */
+async function autorisesPour(projetId: string | null | undefined): Promise<string[] | undefined> {
+  if (!projetId) return undefined;
+  const e = await equipes().catch(() => null);
+  if (!e) return undefined;
+  return [...e.admins, ...(e.parProjet.get(projetId) ?? [])];
+}
 
 /**
  * L'attribution des commandes, appliquee en masse.
@@ -53,6 +80,7 @@ type LigneAAttribuer = {
   stock_items: string | null;
   source: string | null;
   ville: string | null;
+  project_id: string | null;
 };
 
 /**
@@ -169,7 +197,7 @@ export async function dispatcherNonAffectees(
   const lignes = await fetchAll<LigneAAttribuer>(() =>
     supabase
       .from("leads")
-      .select("id,date,created_at,product_name,stock_items,source,ville")
+      .select("id,date,created_at,product_name,stock_items,source,ville,project_id")
       .or("assigned_to.is.null,assigned_to.eq.")
       // Les plus anciennes d'abord : le partage en pourcentage suit
       // l'ordre d'arrivee, comme il le ferait au fil de l'eau.
@@ -190,7 +218,11 @@ export async function dispatcherNonAffectees(
   let sansRegle = 0;
 
   for (const ligne of lignes) {
-    const agent = agentPourCommande(versCommande(ligne), config, compteurs);
+    const agent = agentPourCommande(
+      { ...versCommande(ligne), autorises: await autorisesPour(ligne.project_id) },
+      config,
+      compteurs
+    );
     if (!agent) {
       sansRegle += 1;
       continue;
@@ -332,11 +364,14 @@ export function nouvelleRafale(): Rafale {
  * ait a defaire les regles.
  */
 export async function attribuerNouvelleCommande(
-  commande: CommandeAAttribuer,
+  commande: CommandeAAttribuer & { projetId?: string | null },
   rafale: Rafale = nouvelleRafale()
 ): Promise<string | null> {
   const config = await getConfigAssignationCachee();
   if (!config.autoAssign || config.mode === "Manuel") return null;
+  if (commande.autorises === undefined) {
+    commande = { ...commande, autorises: await autorisesPour(commande.projetId) };
+  }
 
   if (demandeUnPartage(config) && rafale.compteurs === null) {
     rafale.compteurs = await compterParAgent(agentsDuReglage(config));
@@ -355,8 +390,10 @@ export function commandeDepuisLead(lead: {
   stockItems?: string | null;
   source?: string | null;
   ville?: string | null;
-}): CommandeAAttribuer {
+  projetId?: string | null;
+}): CommandeAAttribuer & { projetId?: string | null } {
   return {
+    projetId: lead.projetId,
     // La date que porte la commande ; a defaut, aujourd'hui — elle
     // n'est pas encore en base et n'a pas d'horodatage d'arrivee.
     jour: jourDeLaCommande(lead.date, new Date().toISOString()),

@@ -68,6 +68,7 @@ export const APP_SECTIONS: AppSection[] = [
     href: "/multi-agents",
     group: "GESTION",
   },
+  { key: "projets", label: "Projets", href: "/projets", group: "GESTION" },
   { key: "utilisateurs", label: "Utilisateurs", href: "/utilisateurs", group: "GESTION" },
   { key: "parametres", label: "Parametres", href: "/parametres", group: "GESTION" },
 ];

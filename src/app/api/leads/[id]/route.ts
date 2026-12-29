@@ -12,6 +12,8 @@ import { horodaterSuivi } from "@/lib/suivi-livraison";
 import { AUTO_DISPATCH_STATUS, shouldDispatch } from "@/lib/forcelog/dispatch";
 import { dispatchLead } from "@/lib/carriers/dispatch";
 import { dansLaPortee, porteeCourante } from "@/lib/supabase/portee";
+import { listerProjetsCaches } from "@/lib/supabase/projets";
+import { projetDeLaSource } from "@/lib/projets";
 import { cancelSpeedafParcel, colisARefaire } from "@/lib/speedaf/amend";
 
 function notConfigured() {
@@ -56,6 +58,13 @@ export async function PATCH(
         { error: "Cette commande n'est pas la votre." },
         { status: 403 }
       );
+    }
+    // Changer une commande de projet est l'affaire d'un administrateur.
+    if (portee !== null) delete changes.projetId;
+    else if (changes.projetId !== undefined) {
+      const projetId = projetDeLaSource(changes.projetId, await listerProjetsCaches());
+      if (!projetId) return NextResponse.json({ error: "Projet inconnu." }, { status: 400 });
+      changes.projetId = projetId;
     }
 
     // Comme pour la route groupee : le nom de qui pose la reponse de

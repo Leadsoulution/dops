@@ -117,6 +117,12 @@ export type CommandeAAttribuer = {
   produit: string;
   source: string;
   ville: string;
+  /**
+   * Les personnes qui travaillent sur le projet de la commande.
+   * Absent : tout le monde. Une commande ne doit jamais aller a une
+   * agente qui ne la verrait pas.
+   */
+  autorises?: string[];
 };
 
 function pareil(a: string | undefined, b: string | undefined): boolean {
@@ -187,14 +193,27 @@ export function agentPourCommande(
   config: ConfigAssignation,
   compteurs: Compteurs = {}
 ): string | null {
+  const autorises = commande.autorises?.map((n) => n.trim());
+  const permis = (nom: string | null | undefined): string | null => {
+    const n = nom?.trim();
+    if (!n) return null;
+    return !autorises || autorises.includes(n) ? n : null;
+  };
+
   const choisi = (() => {
     switch (config.mode) {
       case "Par pourcentage":
-        return partageEnPourcentage(partsDepuisPoids(config.poids), compteurs);
+        return partageEnPourcentage(
+          partsDepuisPoids(config.poids).filter((p) => permis(p.agent)),
+          compteurs
+        );
       case "Par date": {
         for (const regle of config.reglesDate) {
           if (!couvreLeJour(regle, commande.jour)) continue;
-          const noms = (regle.agents ?? []).map((a) => a.trim()).filter(Boolean);
+          // Seules celles de la periode qui travaillent sur ce projet.
+          const noms = (regle.agents ?? [])
+            .map((a) => a.trim())
+            .filter((a) => Boolean(permis(a)));
           if (noms.length === 0) return null;
           if (noms.length === 1) return noms[0];
           // A parts egales entre les personnes de cette periode.
@@ -218,9 +237,10 @@ export function agentPourCommande(
     }
   })();
 
-  if (choisi) return choisi;
+  const retenu = permis(choisi);
+  if (retenu) return retenu;
   if (config.mode === "Manuel") return null;
-  return config.secours?.trim() || null;
+  return permis(config.secours);
 }
 
 /**

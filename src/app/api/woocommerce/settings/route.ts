@@ -35,6 +35,7 @@ function vue(store: WooStore) {
     url: store.url,
     key: mask(store.key),
     secret: mask(store.secret),
+    projetId: store.projetId ?? null,
   };
 }
 
@@ -45,6 +46,7 @@ async function enregistrer(stores: WooStore[]): Promise<void> {
       url: s.url,
       key: s.key,
       secret: s.secret,
+      projetId: s.projetId,
     })),
   });
 }
@@ -93,14 +95,19 @@ export async function POST(request: Request) {
     }
 
     const id = storeId(url);
-    const nouvelle: WooStore = { id, name: name || id, url, key, secret };
+    const existantes = await getWooStores();
+    // Remplacer les cles d'une boutique ne la change pas de projet.
+    const projetId =
+      typeof body.projetId === "string"
+        ? body.projetId
+        : existantes.find((s) => s.id === id)?.projetId;
+    const nouvelle: WooStore = { id, name: name || id, url, key, secret, projetId };
 
     /*
      * Une boutique deja la est remplacee, pas ajoutee une seconde
      * fois : c'est son domaine qui l'identifie, et les commandes deja
      * importees y sont rattachees. En creer un doublon les orphelinerait.
      */
-    const existantes = await getWooStores();
     const stores = [
       ...existantes.filter((s) => s.id !== id),
       nouvelle,
@@ -169,3 +176,4 @@ export async function DELETE(request: Request) {
     );
   }
 }
+

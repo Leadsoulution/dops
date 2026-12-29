@@ -6,6 +6,7 @@ import Toggle from "./Toggle";
 import SelectDropdown from "./SelectDropdown";
 import { avatarColors, roleOptions, type TeamMember } from "./users-data";
 import SectionAccessPicker from "./SectionAccessPicker";
+import ProjetsPicker from "./ProjetsPicker";
 import { ALL_SECTION_KEYS, DEFAULT_AGENT_SECTIONS, effectiveAccess } from "@/lib/access";
 
 export default function CreateUserModal({
@@ -25,6 +26,7 @@ export default function CreateUserModal({
   const [creationProspects, setCreationProspects] = useState(false);
   const [active, setActive] = useState(true);
   const [pageAccess, setPageAccess] = useState<string[]>(DEFAULT_AGENT_SECTIONS);
+  const [projets, setProjets] = useState<string[]>([]);
 
   // Passer un compte en administrateur ouvre tout par defaut ; il reste
   // libre de decocher ce qu'il ne veut pas voir.
@@ -65,6 +67,7 @@ export default function CreateUserModal({
           avatarColor: avatarColors[Math.floor(Math.random() * avatarColors.length)],
           permissions: { suiviLivraison, importsExcel, creationProspects },
           pageAccess: effectiveAccess({ role, pageAccess }),
+          projets,
         }),
       });
       const data = await res.json();
@@ -167,6 +170,8 @@ export default function CreateUserModal({
             value={pageAccess}
             onChange={setPageAccess}
           />
+
+          <ProjetsPicker role={role} value={projets} onChange={setProjets} toutCocherAuDepart />
 
           <div className="rounded-lg border border-teal-100 bg-teal-50 px-3">
             <Toggle

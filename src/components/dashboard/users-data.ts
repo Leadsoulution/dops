@@ -22,6 +22,8 @@ export type TeamMember = {
   avatarColor: string;
   /** Cles des sections que ce compte a le droit d'ouvrir. */
   pageAccess: string[];
+  /** Les projets dont ce compte voit les commandes. Un administrateur les voit tous. */
+  projets: string[];
 };
 
 // Les comptes viennent de la base : la page Utilisateurs les charge via

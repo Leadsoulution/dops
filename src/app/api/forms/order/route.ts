@@ -4,6 +4,8 @@ import {
   isSupabaseServerConfigured,
 } from "@/lib/supabase/server";
 import { createLead } from "@/lib/supabase/leads";
+import { listerProjetsCaches } from "@/lib/supabase/projets";
+import { projetDeLaSource } from "@/lib/projets";
 import { receptionCommande, type ProduitCatalogue } from "@/lib/web-forms";
 import {
   getWebFormsSettings,
@@ -127,7 +129,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const lead = await createLead(reception.lead);
+    const projetId = projetDeLaSource(reglages.projetId, await listerProjetsCaches().catch(() => []));
+    const lead = await createLead({ ...reception.lead, projetId });
     await recordWebFormCall(champs, true);
     return NextResponse.json(
       { ok: true, reference: lead.reference },

@@ -163,6 +163,11 @@ export type Lead = {
    * la commande 2085 de l'une se confondrait avec la 2085 de l'autre.
    */
   wooStore?: string;
+  /** Le projet de la commande (une boutique, une marque). */
+  projetId?: string;
+  /** Son nom et sa couleur, pour l'etiquette ; poses a la lecture. */
+  projet?: string;
+  projetCouleur?: string;
   /** Auteur de la derniere modification : une personne ou un automate. */
   lastModifiedBy?: string;
   lastModifiedAt?: string;

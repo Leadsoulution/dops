@@ -19,6 +19,7 @@ import {
   Wallet,
   Calculator,
   UserCog,
+  FolderKanban,
   MapPin,
   Bot,
   Settings,
@@ -54,6 +55,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   finance: Wallet,
   simulator: Calculator,
   "multi-agents": Bot,
+  projets: FolderKanban,
   utilisateurs: UserCog,
   parametres: Settings,
 };

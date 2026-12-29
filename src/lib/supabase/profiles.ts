@@ -24,10 +24,11 @@ type ProfileRow = {
   avatar_color: string;
   last_sign_in_at: string | null;
   page_access: string[] | null;
+  projets: string[] | null;
 };
 
 const COLUMNS =
-  "id,name,email,phone,role,status,suivi_livraison,imports_excel,creation_prospects,avatar_color,last_sign_in_at,page_access";
+  "id,name,email,phone,role,status,suivi_livraison,imports_excel,creation_prospects,avatar_color,last_sign_in_at,page_access,projets";
 
 /** "26 aout 2026, 16:02", comme les autres dates de l'interface. */
 function formatSignIn(iso: string | null): string {
@@ -67,6 +68,7 @@ function toMember(row: ProfileRow): TeamMember {
     derniereConnexion: formatSignIn(row.last_sign_in_at),
     avatarColor: row.avatar_color,
     pageAccess: row.page_access ?? [],
+    projets: row.projets ?? [],
   };
 }
 
@@ -79,6 +81,9 @@ function toRow(member: Partial<TeamMember>): Record<string, unknown> {
   if (member.status !== undefined) row.status = member.status;
   if (member.avatarColor !== undefined) row.avatar_color = member.avatarColor;
   if (member.pageAccess !== undefined) row.page_access = member.pageAccess;
+  if (Array.isArray(member.projets)) {
+    row.projets = member.projets.filter((p) => typeof p === "string" && /^[0-9a-f-]{36}$/i.test(p));
+  }
   if (member.permissions) {
     row.suivi_livraison = member.permissions.suiviLivraison;
     row.imports_excel = member.permissions.importsExcel;

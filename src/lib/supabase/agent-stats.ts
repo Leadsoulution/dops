@@ -1,7 +1,7 @@
 import "server-only";
 import { getSupabaseServerClient } from "./server";
 import { resolveAttribution } from "./attribution";
-import type { Portee } from "./portee";
+import { restreindre, type Portee } from "./portee";
 import { fetchAll } from "./page";
 import { adPlatformOf } from "@/lib/ad-platform";
 import type {
@@ -188,9 +188,7 @@ export async function getAgentStats(
         .select(
           "id,reference,phone,status,created_at,tracking_number,delivery_status_code,product_name,utm_source,carrier"
         );
-      return pourAgent === null
-        ? requete
-        : requete.in("assigned_to", pourAgent);
+      return restreindre(requete, pourAgent);
     }),
     supabase.from("products").select("name,image").not("image", "is", null),
   ]);
@@ -268,9 +266,9 @@ export async function getAgentStats(
    * agente ne lit que sa propre fiche.
    */
   const agentsAffiches =
-    pourAgent === null
+    pourAgent === null || pourAgent.agents === null
       ? agentProfiles
-      : agentProfiles.filter((p) => pourAgent.includes(p.name));
+      : agentProfiles.filter((p) => pourAgent.agents?.includes(p.name));
 
   const agents: AgentStats[] = agentsAffiches.map((profile) => {
     const own = byActor.get(profile.id) ?? [];

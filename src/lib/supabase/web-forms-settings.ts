@@ -46,6 +46,8 @@ export type WebFormsSettings = {
    * Vide : toutes les origines sont acceptees.
    */
   origin: string;
+  /** Le projet ou entrent les commandes des formulaires. Vide : le projet par defaut. */
+  projetId?: string;
   lastCall?: DernierAppel;
 };
 
@@ -58,6 +60,7 @@ export async function getWebFormsSettings(): Promise<WebFormsSettings> {
   return {
     token: typeof s.token === "string" ? s.token : "",
     origin: typeof s.origin === "string" ? s.origin : "",
+    projetId: typeof s.projetId === "string" ? s.projetId : undefined,
     lastCall: (s.lastCall as DernierAppel | undefined) ?? undefined,
   };
 }
@@ -73,6 +76,7 @@ export async function recordWebFormCall(
     await saveIntegrationSettings(WEB_FORMS_SETTINGS_ID, {
       token: actuel.token,
       origin: actuel.origin,
+      projetId: actuel.projetId,
       lastCall: {
         at: new Date().toISOString(),
         ok,
@@ -91,6 +95,7 @@ export async function rotateWebFormsToken(): Promise<WebFormsSettings> {
   const settings: WebFormsSettings = {
     token: randomBytes(24).toString("base64url"),
     origin: actuel.origin,
+    projetId: actuel.projetId,
     lastCall: actuel.lastCall,
   };
   await saveIntegrationSettings(WEB_FORMS_SETTINGS_ID, settings);
@@ -108,8 +113,17 @@ export async function setWebFormsOrigin(
   const settings: WebFormsSettings = {
     token: actuel.token,
     origin: propre,
+    projetId: actuel.projetId,
     lastCall: actuel.lastCall,
   };
+  await saveIntegrationSettings(WEB_FORMS_SETTINGS_ID, settings);
+  return settings;
+}
+
+/** Rattache les formulaires a un projet : leurs prochaines commandes y entreront. */
+export async function setWebFormsProjet(projetId: string): Promise<WebFormsSettings> {
+  const actuel = await getWebFormsSettings();
+  const settings: WebFormsSettings = { ...actuel, projetId };
   await saveIntegrationSettings(WEB_FORMS_SETTINGS_ID, settings);
   return settings;
 }

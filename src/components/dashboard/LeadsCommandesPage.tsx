@@ -45,8 +45,10 @@ import {
   Loader2,
   AlertCircle,
   ChevronDown,
+  FolderKanban,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import ProjetBadge from "./ProjetBadge";
 import Image from "next/image";
 import {
   tabs,
@@ -280,6 +282,7 @@ export default function LeadsCommandesPage() {
   );
   const [filtersResetKey, setFiltersResetKey] = useState(0);
   const [filters, setFilters] = useState({
+    projets: [] as string[],
     produits: [] as string[],
     sources: [] as string[],
     platform: [] as string[],
@@ -572,6 +575,7 @@ export default function LeadsCommandesPage() {
       ? [...uniqueValues((l) => l.campaignName), SANS_CAMPAGNE]
       : [],
     agents: uniqueValues((l) => l.assignedTo?.trim() || undefined),
+    projets: uniqueValues((l) => l.projet),
     confirmation: uniqueValues((l) => l.status),
     livraison: uniqueValues((l) => l.deliveryStatus),
     transporteur: uniqueValues(carrierLabel),
@@ -584,6 +588,7 @@ export default function LeadsCommandesPage() {
   // Un filtre vide ne restreint rien ; plusieurs valeurs dans un meme
   // filtre s'additionnent (OU), et les differents filtres se cumulent (ET).
   const matchesFilters = (lead: Lead) =>
+    (filters.projets.length === 0 || filters.projets.includes(lead.projet ?? "")) &&
     (filters.produits.length === 0 ||
       filters.produits.includes(lead.productName)) &&
     (filters.sources.length === 0 || filters.sources.includes(lead.source)) &&
@@ -619,6 +624,7 @@ export default function LeadsCommandesPage() {
       produits: [],
       sources: [],
       agents: [],
+      projets: [],
       confirmation: [],
       livraison: [],
       transporteur: [],
@@ -944,6 +950,8 @@ export default function LeadsCommandesPage() {
           status: "Nouveau",
           shipping: "En attente",
           source: "Agent Manual",
+          // La copie reste dans le projet de l'originale.
+          projetId: lead.projetId,
           date: new Date().toLocaleDateString("fr-FR", {
             day: "numeric",
             month: "short",
@@ -1306,6 +1314,17 @@ export default function LeadsCommandesPage() {
           </span>
         </button>
         <SelectDropdown
+          key={`projets-${filtersResetKey}`}
+          variant="chip"
+          icon={FolderKanban}
+          panelTitle="Projet"
+          pinnedLabel="Projet"
+          allLabel="Tous les projets"
+          options={filterOptions.projets}
+          multi
+          onMultiChange={(v) => setFilters((f) => ({ ...f, projets: v }))}
+        />
+        <SelectDropdown
           key={`produits-${filtersResetKey}`}
           variant="chip"
           icon={Package}
@@ -1594,6 +1613,7 @@ export default function LeadsCommandesPage() {
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 font-mono text-gray-500">
                     <LeadDate date={lead.date} />
+                    {lead.projet && <ProjetBadge nom={lead.projet} couleur={lead.projetCouleur} />}
                   </td>
 
                   <td className="px-3 py-3">
@@ -1888,8 +1908,15 @@ export default function LeadsCommandesPage() {
               className="rounded-xl border-2 border-sky-400 bg-white p-3.5 shadow-sm"
             >
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="font-mono text-[12.5px] font-medium text-gray-800">
-                  {lead.reference}
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="font-mono text-[12.5px] font-medium text-gray-800">
+                    {lead.reference}
+                  </span>
+                  {lead.projet && (
+                    <span className="-mt-1">
+                      <ProjetBadge nom={lead.projet} couleur={lead.projetCouleur} />
+                    </span>
+                  )}
                 </span>
                 <RowActionsMenu {...actions} />
               </div>

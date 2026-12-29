@@ -1,3 +1,5 @@
+import { listerProjetsCaches } from "@/lib/supabase/projets";
+import { projetDeLaSource, projetParDefaut } from "@/lib/projets";
 import "server-only";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -205,13 +207,21 @@ async function importStore(store: WooStore): Promise<WooImportResult> {
   const sansProduit = new Set<string>();
   const nouvelles: Partial<Lead>[] = [];
 
+  // Le projet de la boutique ; a defaut, celui que la base poserait.
+  const projets = await listerProjetsCaches().catch(() => []);
+  const projetId = projetDeLaSource(store.projetId, projets) ?? projetParDefaut(projets);
+
   for (const order of orders) {
     if (known.has(order.id)) continue;
     // Une commande annulee ou remboursee n'a pas a etre livree.
     if (["cancelled", "refunded", "failed", "trash"].includes(order.status)) {
       continue;
     }
-    nouvelles.push({ ...toLead(order, catalogue, sansProduit), wooStore: store.id });
+    nouvelles.push({
+      ...toLead(order, catalogue, sansProduit),
+      wooStore: store.id,
+      projetId,
+    });
   }
 
   let importees = 0;
@@ -446,6 +456,7 @@ function toRow(lead: Partial<Lead>) {
     stock_items: lead.stockItems ?? null,
     woo_order_id: lead.wooOrderId,
     woo_store: lead.wooStore ?? null,
+    project_id: lead.projetId ?? null,
     utm_source: lead.utmSource ?? null,
     utm_medium: lead.utmMedium ?? null,
     utm_campaign: lead.utmCampaign ?? null,

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLead, listLeads, updateLead, updateLeads } from "@/lib/supabase/leads";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
-import { porteeCourante } from "@/lib/supabase/portee";
+import { dansLaPortee, porteeCourante } from "@/lib/supabase/portee";
+import { listerProjetsCaches } from "@/lib/supabase/projets";
+import { projetDeLaSource } from "@/lib/projets";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { recordLeadChanges } from "@/lib/supabase/lead-events";
 import { horodaterSuivi } from "@/lib/suivi-livraison";
@@ -47,7 +49,29 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    return NextResponse.json({ lead: await createLead(body) }, { status: 201 });
+    /*
+     * Le projet de la commande saisie a la main.
+     *
+     * Une agente ne cree que dans ses projets : celui qu'elle choisit
+     * s'il en fait partie, sinon le premier des siens. Sans projet,
+     * elle ne verrait pas la commande qu'elle vient de creer.
+     */
+    const portee = await porteeCourante();
+    const projets = await listerProjetsCaches();
+    let projetId = projetDeLaSource(body.projetId, projets);
+    if (portee !== null) {
+      if (portee.projets.length === 0) {
+        return NextResponse.json(
+          { error: "Aucun projet ne vous est affecte : demandez-le a un administrateur." },
+          { status: 403 }
+        );
+      }
+      if (!projetId || !portee.projets.includes(projetId)) projetId = portee.projets[0];
+    }
+    return NextResponse.json(
+      { lead: await createLead({ ...body, projetId }) },
+      { status: 201 }
+    );
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },
@@ -81,6 +105,30 @@ export async function PATCH(request: NextRequest) {
   try {
     // L'etat d'avant, pour ne journaliser que ce qui change reellement.
     const before = new Map((await listLeads()).map((l) => [l.id, l]));
+
+    /*
+     * La cloison vaut aussi pour les actions groupees : une agente ne
+     * touche qu'aux commandes qu'elle voit, et ne change pas une
+     * commande de projet — c'est l'affaire d'un administrateur.
+     */
+    const portee = await porteeCourante();
+    if (portee !== null) {
+      const hors = ids.filter((id: string) => {
+        const lead = before.get(id);
+        return lead && !dansLaPortee(lead, portee);
+      });
+      if (hors.length > 0) {
+        return NextResponse.json(
+          { error: "Certaines commandes ne sont pas les votres." },
+          { status: 403 }
+        );
+      }
+      delete changes.projetId;
+    } else if (changes.projetId !== undefined) {
+      const projetId = projetDeLaSource(changes.projetId, await listerProjetsCaches());
+      if (!projetId) return NextResponse.json({ error: "Projet inconnu." }, { status: 400 });
+      changes.projetId = projetId;
+    }
     // L'auteur du suivi est pris sur la session, jamais dans le
     // corps de la requete : c'est sur ce nom que l'equipe s'appuie
     // pour savoir qui a deja appele le client.

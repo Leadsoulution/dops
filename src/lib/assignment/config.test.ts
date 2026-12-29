@@ -172,6 +172,43 @@ describe("agentPourCommande — autres modes", () => {
   });
 });
 
+describe("agentPourCommande — projets", () => {
+  // Une commande ne doit jamais aller a une agente qui ne la verrait pas.
+  it("ecarte d'une periode l'agente qui n'a pas le projet", () => {
+    const c = config({
+      mode: "Par date",
+      reglesDate: [{ id: "1", du: "2026-12-01", au: "", agents: ["Ghizlan", "Sanaa"] }],
+    });
+    for (let i = 0; i < 4; i++) {
+      expect(agentPourCommande(commande({ autorises: ["Sanaa"] }), c, { Ghizlan: 0, Sanaa: i })).toBe("Sanaa");
+    }
+  });
+
+  it("ne partage en pourcentage qu'entre les agentes du projet", () => {
+    const c = config({ mode: "Par pourcentage", poids: { Ghizlan: 90, Sanaa: 10 } });
+    expect(agentPourCommande(commande({ autorises: ["Sanaa"] }), c)).toBe("Sanaa");
+  });
+
+  it("laisse sans agente une commande que la regle donnerait a quelqu'un d'autre", () => {
+    const c = config({
+      mode: "Par produit",
+      reglesProduit: [{ id: "1", label: "x", sublabel: "LOR-ONYX-ME", agent: "Ghizlan" }],
+    });
+    expect(agentPourCommande(commande({ autorises: ["Sanaa"] }), c)).toBeNull();
+  });
+
+  it("ne prend l'agente de secours que si elle a le projet", () => {
+    const c = config({ mode: "Par source", reglesSource: [], secours: "Ghizlan" });
+    expect(agentPourCommande(commande({ autorises: ["Sanaa"] }), c)).toBeNull();
+    expect(agentPourCommande(commande({ autorises: ["Ghizlan"] }), c)).toBe("Ghizlan");
+  });
+
+  it("sans liste d'autorisees, rien ne change", () => {
+    const c = config({ mode: "Par pourcentage", poids: { Ghizlan: 100 } });
+    expect(agentPourCommande(commande(), c)).toBe("Ghizlan");
+  });
+});
+
 describe("normaliserConfig", () => {
   it("rend le reglage par defaut d'un contenu vide", () => {
     expect(normaliserConfig(null)).toEqual(CONFIG_PAR_DEFAUT);

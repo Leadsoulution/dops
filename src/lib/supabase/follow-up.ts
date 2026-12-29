@@ -10,7 +10,7 @@ import {
   needsDeliveryFollowUp,
   type FollowUpKind,
 } from "@/lib/follow-up";
-import type { Portee } from "./portee";
+import { restreindre, type Portee } from "./portee";
 
 /**
  * Les files de relance, pretes a afficher.
@@ -128,9 +128,7 @@ export async function getFollowUps(
       // Le type des colonnes est donne a la lecture : `CHAMPS` est une
       // chaine assemblee, que Supabase ne sait pas interpreter seul.
       const requete = supabase.from("leads").select<string, Row>(CHAMPS);
-      return pourAgent === null
-        ? requete
-        : requete.in("assigned_to", pourAgent);
+      return restreindre(requete, pourAgent);
     }),
     supabase
       .from("products")

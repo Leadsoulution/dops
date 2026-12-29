@@ -20,9 +20,11 @@ import {
   Package,
   AlertCircle,
   Loader2,
+  FolderKanban,
 } from "lucide-react";
 import { agents, moroccanCities, type Lead } from "./leads-data";
 import SelectDropdown from "./SelectDropdown";
+import type { Projet } from "@/lib/projets";
 import { stockTotal, PRIX_UNITAIRE_MANUEL } from "@/lib/stock-total";
 import { orderFields, type OrderLine } from "@/lib/order-lines";
 
@@ -127,9 +129,31 @@ export default function CreateCommandeModal({
   const [cityOptions, setCityOptions] = useState<string[]>(moroccanCities);
   const [adresse, setAdresse] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
+  // Les projets ou la commande peut entrer : tous pour un
+  // administrateur, ceux de l'agente sinon. Le serveur verifie.
+  const [projets, setProjets] = useState<Projet[]>([]);
+  const [projetId, setProjetId] = useState("");
   const [productQuery, setProductQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/projets")
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled || !Array.isArray(data.projets)) return;
+        const actifs = (data.projets as Projet[]).filter((p) => p.actif);
+        setProjets(actifs);
+        if (actifs[0]) setProjetId((v) => v || actifs[0].id);
+      })
+      .catch(() => {
+        /* Sans liste, le serveur pose le projet. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -362,6 +386,7 @@ export default function CreateCommandeModal({
           status: "Nouveau",
           shipping: "En attente",
           source: "Agent Manual",
+          projetId: projetId || undefined,
           utmSource: utmSource || undefined,
           date: new Date().toLocaleDateString("fr-FR", {
             day: "numeric",
@@ -972,6 +997,22 @@ export default function CreateCommandeModal({
               </div>
             </div>
           </div>
+
+          {projets.length > 1 && (
+            <div>
+              <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-gray-500">
+                <FolderKanban className="h-3 w-3" />
+                PROJET
+              </p>
+              <SelectDropdown
+                variant="field"
+                pinnedLabel={projets.find((p) => p.id === projetId)?.nom ?? "Choisir un projet"}
+                options={projets.map((p) => p.nom)}
+                value={projets.find((p) => p.id === projetId)?.nom}
+                onSelect={(nom) => setProjetId(projets.find((p) => p.nom === nom)?.id ?? "")}
+              />
+            </div>
+          )}
 
           <div>
             <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-gray-500">

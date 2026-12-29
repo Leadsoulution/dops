@@ -28,7 +28,34 @@ import { groupeDe } from "@/lib/assignment/config";
  * synchronisation des transporteurs, miroir de la feuille — qui
  * travaillent sur toutes les commandes et n'ont pas de session.
  */
-export type Portee = string[] | null;
+export type Portee = {
+  /**
+   * Les agentes dont la personne partage les commandes (son groupe).
+   * `null` : toutes, pour un compte regle pour tout voir — qui reste
+   * tenu a ses projets.
+   */
+  agents: string[] | null;
+  /**
+   * Les projets de la personne. Une commande d'un autre projet lui
+   * reste invisible, meme attribuee a son groupe.
+   */
+  projets: string[];
+} | null;
+
+/**
+ * Pose la portee sur une requete de la table des commandes.
+ *
+ * Une liste vide ne laisse rien passer : `in` sur rien ne renvoie
+ * aucune ligne, ce qui est le sens voulu pour une agente sans projet.
+ */
+export function restreindre<Q extends { in(colonne: string, valeurs: readonly string[]): Q }>(
+  requete: Q,
+  portee: Portee
+): Q {
+  if (portee === null) return requete;
+  const parProjet = requete.in("project_id", portee.projets);
+  return portee.agents === null ? parProjet : parProjet.in("assigned_to", portee.agents);
+}
 
 /**
  * La cloison est-elle en service ?
@@ -55,8 +82,8 @@ export async function porteeCourante(): Promise<Portee> {
   // se rabat sur la personne seule : mieux vaut une liste trop courte
   // qu'une cloison grande ouverte.
   const config = await getConfigAssignationCachee().catch(() => null);
-  if (!config) return [profile.name];
-  return groupeDe(config, profile.name);
+  const agents = config ? groupeDe(config, profile.name) : [profile.name];
+  return { agents, projets: profile.projets ?? [] };
 }
 
 /**
@@ -67,9 +94,10 @@ export async function porteeCourante(): Promise<Portee> {
  * refuser d'y toucher quand l'identifiant est devine ou recopie.
  */
 export function dansLaPortee(
-  lead: { assignedTo?: string | null },
+  lead: { assignedTo?: string | null; projetId?: string | null },
   portee: Portee
 ): boolean {
   if (portee === null) return true;
-  return portee.includes((lead.assignedTo ?? "").trim());
+  if (!portee.projets.includes(lead.projetId ?? "")) return false;
+  return portee.agents === null || portee.agents.includes((lead.assignedTo ?? "").trim());
 }
