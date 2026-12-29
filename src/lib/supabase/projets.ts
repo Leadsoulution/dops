@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseServerClient } from "./server";
-import type { Projet } from "@/lib/projets";
+import type { Projet, WhatsappApp } from "@/lib/projets";
 
 /**
  * Les projets : une boutique, une marque. Les commandes de chacun
@@ -8,14 +8,16 @@ import type { Projet } from "@/lib/projets";
  * des projets qui leur sont affectes (voir `portee.ts`).
  */
 
-type ProjetRow = { id: string; nom: string; couleur: string; actif: boolean; logo: string | null; central: boolean | null; created_at: string };
+type ProjetRow = { id: string; nom: string; couleur: string; actif: boolean; logo: string | null; central: boolean | null; whatsapp_app: string | null; whatsapp_numero: string | null; created_at: string };
 
-const versProjet = (r: ProjetRow): Projet => ({ id: r.id, nom: r.nom, couleur: r.couleur, actif: r.actif, logo: r.logo, central: r.central === true });
+const COLONNES = "id,nom,couleur,actif,logo,central,whatsapp_app,whatsapp_numero,created_at";
+
+const versProjet = (r: ProjetRow): Projet => ({ id: r.id, nom: r.nom, couleur: r.couleur, actif: r.actif, logo: r.logo, central: r.central === true, whatsappApp: r.whatsapp_app === "business" ? "business" : "whatsapp", whatsappNumero: r.whatsapp_numero });
 
 export async function listerProjets(): Promise<Projet[]> {
   const { data, error } = await getSupabaseServerClient()
     .from("projects")
-    .select("id,nom,couleur,actif,logo,central,created_at")
+    .select(COLONNES)
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
   if (error) throw new Error(error.message);
@@ -47,7 +49,7 @@ export async function creerProjet(nom: string, couleur: string): Promise<Projet>
   const { data, error } = await getSupabaseServerClient()
     .from("projects")
     .insert({ nom, couleur })
-    .select("id,nom,couleur,actif,logo,central,created_at")
+    .select(COLONNES)
     .single();
   oublier();
   if (error) throw new Error(messageDoublon(error.message));
@@ -56,13 +58,20 @@ export async function creerProjet(nom: string, couleur: string): Promise<Projet>
 
 export async function modifierProjet(
   id: string,
-  changes: { nom?: string; couleur?: string; actif?: boolean; logo?: string | null }
+  changes: {
+    nom?: string;
+    couleur?: string;
+    actif?: boolean;
+    logo?: string | null;
+    whatsapp_app?: WhatsappApp;
+    whatsapp_numero?: string | null;
+  }
 ): Promise<Projet> {
   const { data, error } = await getSupabaseServerClient()
     .from("projects")
     .update(changes)
     .eq("id", id)
-    .select("id,nom,couleur,actif,logo,central,created_at")
+    .select(COLONNES)
     .single();
   oublier();
   if (error) throw new Error(messageDoublon(error.message));

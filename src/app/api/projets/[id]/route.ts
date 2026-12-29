@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { modifierProjet, supprimerProjet } from "@/lib/supabase/projets";
-import { estCouleur } from "@/lib/projets";
+import { estCouleur, estWhatsappApp, type WhatsappApp } from "@/lib/projets";
 
 async function admin() {
   const profile = await getSessionProfile();
@@ -16,7 +16,14 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/projets/[i
   const { id } = await ctx.params;
   try {
     const body = await request.json().catch(() => ({}));
-    const changes: { nom?: string; couleur?: string; actif?: boolean; logo?: string | null } = {};
+    const changes: {
+      nom?: string;
+      couleur?: string;
+      actif?: boolean;
+      logo?: string | null;
+      whatsapp_app?: WhatsappApp;
+      whatsapp_numero?: string | null;
+    } = {};
     if (body.nom !== undefined) {
       const nom = typeof body.nom === "string" ? body.nom.trim() : "";
       if (!nom || nom.length > 60) {
@@ -35,6 +42,17 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/projets/[i
         return NextResponse.json({ error: "Logo invalide." }, { status: 400 });
       }
       changes.logo = body.logo;
+    }
+    if (body.whatsappApp !== undefined) {
+      if (!estWhatsappApp(body.whatsappApp)) return NextResponse.json({ error: "WhatsApp invalide." }, { status: 400 });
+      changes.whatsapp_app = body.whatsappApp;
+    }
+    if (body.whatsappNumero !== undefined) {
+      const numero = typeof body.whatsappNumero === "string" ? body.whatsappNumero.trim() : "";
+      if (numero && !/^\+?[0-9 ().-]{6,25}$/.test(numero)) {
+        return NextResponse.json({ error: "Numero WhatsApp invalide." }, { status: 400 });
+      }
+      changes.whatsapp_numero = numero || null;
     }
     return NextResponse.json({ projet: await modifierProjet(id, changes) });
   } catch (error) {

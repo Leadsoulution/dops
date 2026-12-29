@@ -47,6 +47,7 @@ async function enregistrer(stores: WooStore[]): Promise<void> {
       key: s.key,
       secret: s.secret,
       projetId: s.projetId,
+      bascule: s.bascule,
     })),
   });
 }
@@ -101,7 +102,15 @@ export async function POST(request: Request) {
       typeof body.projetId === "string"
         ? body.projetId
         : existantes.find((s) => s.id === id)?.projetId;
-    const nouvelle: WooStore = { id, name: name || id, url, key, secret, projetId };
+    const nouvelle: WooStore = {
+      id,
+      name: name || id,
+      url,
+      key,
+      secret,
+      projetId,
+      bascule: existantes.find((s) => s.id === id)?.bascule,
+    };
 
     /*
      * Une boutique deja la est remplacee, pas ajoutee une seconde

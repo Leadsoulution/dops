@@ -4,7 +4,8 @@ import { saveIntegrationSettings } from "@/lib/supabase/integrations";
 import { listerProjetsCaches } from "@/lib/supabase/projets";
 import { getWebFormsSettings, setWebFormsProjet } from "@/lib/supabase/web-forms-settings";
 import { getWooStores } from "@/lib/woocommerce/client";
-import { projetDeLaSource, projetParDefaut } from "@/lib/projets";
+import { estJour, projetDeLaSource, projetParDefaut, type Bascule } from "@/lib/projets";
+import type { WooStore } from "@/lib/woocommerce/client";
 
 /**
  * Les sources de commandes et leur projet : chaque boutique
@@ -17,6 +18,19 @@ async function admin() {
   return profile && profile.role === "Admin"
     ? null
     : NextResponse.json({ error: "Reserve aux administrateurs." }, { status: 403 });
+}
+
+function enregistrerStores(stores: WooStore[]) {
+  return saveIntegrationSettings("woocommerce", {
+    stores: stores.map((s) => ({
+      name: s.name,
+      url: s.url,
+      key: s.key,
+      secret: s.secret,
+      projetId: s.projetId,
+      bascule: s.bascule,
+    })),
+  });
 }
 
 async function sources() {
@@ -35,6 +49,7 @@ async function sources() {
         nom: s.name,
         detail: "Boutique WooCommerce",
         projetId: projetDe(s.projetId),
+        bascule: s.bascule && projetDeLaSource(s.bascule.projetId, projets) ? s.bascule : null,
       })),
       {
         type: "forms" as const,
@@ -42,6 +57,7 @@ async function sources() {
         nom: forms.origin ? forms.origin.replace(/^https?:\/\//, "") : "Formulaires",
         detail: "Formulaires des landing pages",
         projetId: projetDe(forms.projetId),
+        bascule: null,
       },
     ],
   };
@@ -65,7 +81,26 @@ export async function POST(request: Request) {
   if (refus) return refus;
   try {
     const body = await request.json().catch(() => ({}));
-    const projetId = projetDeLaSource(body.projetId, await listerProjetsCaches());
+    const projets = await listerProjetsCaches();
+
+    // Programmer (ou annuler) le passage d'une boutique a un autre projet.
+    if (body.type === "woo" && body.bascule !== undefined) {
+      let bascule: Bascule | undefined;
+      if (body.bascule !== null) {
+        const cible = projetDeLaSource(body.bascule?.projetId, projets);
+        if (!cible) return NextResponse.json({ error: "Projet inconnu." }, { status: 400 });
+        if (!estJour(body.bascule?.depuis)) return NextResponse.json({ error: "Date invalide." }, { status: 400 });
+        bascule = { projetId: cible, depuis: body.bascule.depuis };
+      }
+      const stores = await getWooStores();
+      if (!stores.some((s) => s.id === body.id)) {
+        return NextResponse.json({ error: "Boutique inconnue." }, { status: 404 });
+      }
+      await enregistrerStores(stores.map((s) => (s.id === body.id ? { ...s, bascule } : s)));
+      return NextResponse.json(await sources());
+    }
+
+    const projetId = projetDeLaSource(body.projetId, projets);
     if (!projetId) return NextResponse.json({ error: "Projet inconnu." }, { status: 400 });
 
     if (body.type === "forms") {
@@ -75,15 +110,7 @@ export async function POST(request: Request) {
       if (!stores.some((s) => s.id === body.id)) {
         return NextResponse.json({ error: "Boutique inconnue." }, { status: 404 });
       }
-      await saveIntegrationSettings("woocommerce", {
-        stores: stores.map((s) => ({
-          name: s.name,
-          url: s.url,
-          key: s.key,
-          secret: s.secret,
-          projetId: s.id === body.id ? projetId : s.projetId,
-        })),
-      });
+      await enregistrerStores(stores.map((s) => (s.id === body.id ? { ...s, projetId } : s)));
     } else {
       return NextResponse.json({ error: "Source inconnue." }, { status: 400 });
     }

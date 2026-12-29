@@ -1,6 +1,7 @@
 import { LEAD_STATUSES } from "@/components/dashboard/leads-data";
 import { displayAmount } from "@/lib/amount";
 import { trackingUrl } from "@/lib/forcelog/tracking-steps";
+import type { WhatsappApp } from "@/lib/projets";
 
 /**
  * Messages WhatsApp preremplis, un par statut.
@@ -416,18 +417,42 @@ export function whatsappNumber(phone: string, countryCode = "212"): string {
  * Il ne mene nulle part si WhatsApp n'est pas installe, et ne le dit
  * pas : c'est a l'appelant de prevoir le repli sur `whatsappLink`.
  */
-export function whatsappAppChat(phone: string, text?: string): string {
+export function whatsappAppChat(
+  phone: string,
+  text?: string,
+  app?: WhatsappApp,
+  android: boolean = estAndroid()
+): string {
   const number = whatsappNumber(phone);
   const suffixe = text ? `&text=${encodeURIComponent(text)}` : "";
+  if (app && android) {
+    // Chaque projet ecrit depuis son propre numero. `whatsapp://`
+    // laisse le telephone choisir entre WhatsApp et WhatsApp Business ;
+    // l'intention Android designe l'application par son paquet, donc
+    // le numero qui envoie. Si elle n'est pas installee, Android
+    // ouvre sa fiche dans le Play Store : l'agente voit ce qui manque.
+    return `intent://send?phone=${number}${suffixe}#Intent;scheme=whatsapp;package=${PAQUETS[app]};end`;
+  }
   return `whatsapp://send?phone=${number}${suffixe}`;
+}
+
+/** Les applications Android, par leur nom de paquet. */
+const PAQUETS: Record<WhatsappApp, string> = {
+  whatsapp: "com.whatsapp",
+  business: "com.whatsapp.w4b",
+};
+
+function estAndroid(): boolean {
+  return typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
 }
 
 /** Comme `whatsappLink`, mais pour le programme installe. */
 export function whatsappAppLink(
   order: MessageOrder,
-  template: string
+  template: string,
+  app?: WhatsappApp
 ): string {
-  return whatsappAppChat(order.phone, fillTemplate(template, order));
+  return whatsappAppChat(order.phone, fillTemplate(template, order), app);
 }
 
 /**

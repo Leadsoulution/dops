@@ -69,6 +69,8 @@ export type FollowUpLead = {
   kind: FollowUpKind;
   /** Nombre de marquages deja poses, de 0 a 3. */
   followUpCount: number;
+  /** Son projet : il dit depuis quel WhatsApp ecrire au client. */
+  projetId?: string;
 };
 
 type Row = {
@@ -96,6 +98,7 @@ type Row = {
   delivery_date: string | null;
   created_at: string;
   last_modified_at: string | null;
+  project_id: string | null;
 };
 
 /** L'avancement d'un agent sur une commande. */
@@ -109,7 +112,7 @@ const CHAMPS =
   "id,reference,client,phone,ville,quartier,adresse,product_name," +
   "product_label,item_count,amount,status,date,source,customer_note," +
   "stock_items,tracking_number,delivery_status,delivery_status_code,deliverer," +
-  "deliverer_phone,delivery_date,created_at,last_modified_at";
+  "deliverer_phone,delivery_date,created_at,last_modified_at,project_id";
 
 export async function getFollowUps(
   userId: string,
@@ -210,6 +213,7 @@ export async function getFollowUps(
       late: isLate(kind, daysWaiting),
       kind,
       followUpCount: avancement.get(row.id)?.count ?? 0,
+      projetId: row.project_id ?? undefined,
     };
   };
 

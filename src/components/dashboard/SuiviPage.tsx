@@ -32,6 +32,8 @@ import {
 import { openWhatsapp } from "@/lib/open-outside";
 import { markLabel } from "@/lib/follow-up";
 import { copyProductPhoto } from "@/lib/product-photo";
+import { whatsappDuProjet } from "@/lib/projets";
+import { useWhatsappProjets } from "@/lib/use-whatsapp-projets";
 import AnchoredMenu from "./AnchoredMenu";
 
 /**
@@ -343,6 +345,8 @@ function Carte({
     deliveryStatusCode: lead.deliveryStatusCode,
   });
   const modele = templateFor(messageKey, templates.map);
+  // Chaque projet ecrit a ses clients depuis son propre WhatsApp.
+  const appProjet = whatsappDuProjet(lead.projetId, useWhatsappProjets());
 
   /**
    * La photo du produit part avec le message.
@@ -362,7 +366,7 @@ function Carte({
       setPhoto("absente");
     }
     openWhatsapp(
-      whatsappAppLink(lead, modele),
+      whatsappAppLink(lead, modele, appProjet),
       whatsappLink(lead, modele)
     );
   }

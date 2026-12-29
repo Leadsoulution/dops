@@ -318,4 +318,20 @@ describe("whatsappAppLink", () => {
       "whatsapp://send?phone=212612345678"
     );
   });
+
+  it("sur Android, designe l'application du projet par son paquet", () => {
+    const lien = whatsappAppChat("0612345678", "Salam", "business", true);
+    expect(lien).toContain("package=com.whatsapp.w4b;");
+    expect(lien).toContain("phone=212612345678&text=Salam");
+    expect(lien.startsWith("intent://send?")).toBe(true);
+    expect(whatsappAppChat("0612345678", undefined, "whatsapp", true)).toContain(
+      "package=com.whatsapp;"
+    );
+  });
+
+  it("ailleurs qu'Android, garde le lien commun", () => {
+    expect(whatsappAppChat("0612345678", undefined, "business", false)).toBe(
+      "whatsapp://send?phone=212612345678"
+    );
+  });
 });

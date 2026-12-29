@@ -9,6 +9,7 @@
  */
 
 import { getIntegrationSettings } from "@/lib/supabase/integrations";
+import { lireBascule, type Bascule } from "@/lib/projets";
 
 export class WooCommerceError extends Error {
   constructor(message: string) {
@@ -85,6 +86,8 @@ export type WooStore = {
   secret: string;
   /** Le projet ou entrent ses commandes. Absent : le projet par defaut. */
   projetId?: string;
+  /** Un autre projet pour ses commandes a partir d'un jour donne. */
+  bascule?: Bascule;
 };
 
 type StoreStocke = {
@@ -93,6 +96,7 @@ type StoreStocke = {
   key?: string;
   secret?: string;
   projetId?: string;
+  bascule?: unknown;
 };
 
 /** Le domaine, qui sert d'identifiant. */
@@ -147,6 +151,7 @@ export async function getWooStores(): Promise<WooStore[]> {
         key: String(b.key),
         secret: String(b.secret),
         projetId: typeof b.projetId === "string" ? b.projetId : undefined,
+        bascule: lireBascule(b.bascule),
       };
     });
 }

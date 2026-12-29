@@ -1,5 +1,5 @@
 import { listerProjetsCaches } from "@/lib/supabase/projets";
-import { projetDeLaSource, projetParDefaut } from "@/lib/projets";
+import { projetALaDate, projetDeLaSource, projetParDefaut } from "@/lib/projets";
 import "server-only";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -209,7 +209,7 @@ async function importStore(store: WooStore): Promise<WooImportResult> {
 
   // Le projet de la boutique ; a defaut, celui que la base poserait.
   const projets = await listerProjetsCaches().catch(() => []);
-  const projetId = projetDeLaSource(store.projetId, projets) ?? projetParDefaut(projets);
+  const projetSource = projetDeLaSource(store.projetId, projets) ?? projetParDefaut(projets);
 
   for (const order of orders) {
     if (known.has(order.id)) continue;
@@ -220,7 +220,9 @@ async function importStore(store: WooStore): Promise<WooImportResult> {
     nouvelles.push({
       ...toLead(order, catalogue, sansProduit),
       wooStore: store.id,
-      projetId,
+      // Une bascule programmee envoie les commandes a partir de sa
+      // date dans un autre projet ; les plus anciennes restent.
+      projetId: projetALaDate(order.date_created ?? "", projetSource, store.bascule, projets),
     });
   }
 

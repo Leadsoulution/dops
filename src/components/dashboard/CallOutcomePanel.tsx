@@ -20,6 +20,8 @@ import {
 } from "@/lib/whatsapp";
 import { openWhatsapp } from "@/lib/open-outside";
 import { copyProductPhoto } from "@/lib/product-photo";
+import { NOMS_WHATSAPP, whatsappDuProjet } from "@/lib/projets";
+import { useWhatsappProjets } from "@/lib/use-whatsapp-projets";
 import ConfirmDialog from "./ConfirmDialog";
 
 /**
@@ -159,7 +161,7 @@ export default function CallOutcomePanel({
       setSharing(false);
     }
 
-    openWhatsapp(whatsappAppLink(lead, message), whatsappLink(lead, message));
+    openWhatsapp(whatsappAppLink(lead, message, app), whatsappLink(lead, message));
   }
 
   async function saveNote() {
@@ -198,6 +200,10 @@ export default function CallOutcomePanel({
   const messageKey = messageKeyFor(lead);
   const message = templateFor(messageKey, templates.map);
   const reachable = Boolean(whatsappNumber(lead.phone));
+  // Chaque projet ecrit a ses clients depuis son propre WhatsApp.
+  const projets = useWhatsappProjets();
+  const app = whatsappDuProjet(lead.projetId, projets);
+  const projetDuLead = projets.find((p) => p.id === lead.projetId);
   /** Ce telephone peut-il joindre la photo au message ? */
   const withPhoto = canCopyImage && Boolean(lead.productImage);
 
@@ -269,7 +275,7 @@ export default function CallOutcomePanel({
             // tournerait pas. Le clic ordinaire, lui, vise l'application.
             e.preventDefault();
             openWhatsapp(
-              whatsappAppLink(lead, message),
+              whatsappAppLink(lead, message, app),
               whatsappLink(lead, message)
             );
           }}
@@ -286,6 +292,12 @@ export default function CallOutcomePanel({
           Pas de numero utilisable pour WhatsApp
         </p>
       )}
+      {reachable && projetDuLead?.whatsappNumero ? (
+        <p className="mt-1.5 text-center text-[11.5px] text-gray-500">
+          Envoi depuis {NOMS_WHATSAPP[app]} de {projetDuLead.nom} :{" "}
+          <span className="font-mono">{projetDuLead.whatsappNumero}</span>
+        </p>
+      ) : null}
 
       {withPhoto ? (
         <p className="mt-1.5 text-center text-[11.5px] text-gray-400">

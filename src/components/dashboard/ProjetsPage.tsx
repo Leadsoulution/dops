@@ -1,12 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, FolderKanban, Globe, ImagePlus, Loader2, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  FolderKanban,
+  Globe,
+  ImagePlus,
+  Loader2,
+  MessageCircle,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  X,
+} from "lucide-react";
 import ProjetLogo from "./ProjetLogo";
 import Switch from "./Switch";
 import SelectDropdown from "./SelectDropdown";
 import ConfirmDialog from "./ConfirmDialog";
-import { COULEURS_PROJET, type Projet } from "@/lib/projets";
+import { COULEURS_PROJET, NOMS_WHATSAPP, type Bascule, type Projet, type WhatsappApp } from "@/lib/projets";
 
 /**
  * Les projets : une boutique, une marque.
@@ -18,7 +30,99 @@ import { COULEURS_PROJET, type Projet } from "@/lib/projets";
  * les projets coches sur leur fiche, dans la page Utilisateurs.
  */
 
-type Source = { type: "woo" | "forms"; id: string; nom: string; detail: string; projetId: string | null };
+type Source = {
+  type: "woo" | "forms";
+  id: string;
+  nom: string;
+  detail: string;
+  projetId: string | null;
+  bascule: Bascule | null;
+};
+
+/** 2027-01-01 -> 01/01/2027 */
+const jourFr = (j: string) => j.split("-").reverse().join("/");
+
+/**
+ * Le passage programme d'une boutique a un autre projet : ses commandes
+ * passees a partir de ce jour y entrent, les plus anciennes restent.
+ */
+function BasculeSource({
+  source,
+  projets,
+  onEnregistrer,
+}: {
+  source: Source;
+  projets: Projet[];
+  onEnregistrer: (bascule: Bascule | null) => void;
+}) {
+  const [ouvert, setOuvert] = useState(false);
+  const [depuis, setDepuis] = useState("");
+  const [projetId, setProjetId] = useState<string | null>(null);
+  const b = source.bascule;
+
+  if (b) {
+    const cible = projets.find((p) => p.id === b.projetId);
+    return (
+      <div className="flex basis-full items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-[12px] text-blue-800">
+        <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 flex-1">
+          A partir du <b>{jourFr(b.depuis)}</b>, ses commandes entrent dans <b>{cible?.nom ?? "?"}</b>.
+        </span>
+        <button
+          onClick={() => onEnregistrer(null)}
+          className="rounded-md p-1 text-blue-700 hover:bg-blue-100"
+          title="Annuler ce changement"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  }
+
+  if (!ouvert) {
+    return (
+      <button
+        onClick={() => setOuvert(true)}
+        className="flex basis-full items-center gap-1.5 text-[12px] font-medium text-blue-600 hover:text-blue-700"
+      >
+        <CalendarClock className="h-3.5 w-3.5" /> Programmer un changement de projet
+      </button>
+    );
+  }
+
+  const cible = projets.find((p) => p.id === projetId);
+  return (
+    <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] text-gray-600">
+      A partir du
+      <input
+        type="date"
+        value={depuis}
+        onChange={(e) => setDepuis(e.target.value)}
+        className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-[12.5px] text-gray-800 focus:border-blue-400 focus:outline-none"
+      />
+      vers
+      <div className="w-40">
+        <SelectDropdown
+          variant="field"
+          pinnedLabel={cible?.nom ?? "Choisir un projet"}
+          options={projets.filter((p) => p.id !== source.projetId).map((p) => p.nom)}
+          value={cible?.nom}
+          onSelect={(v) => setProjetId(projets.find((p) => p.nom === v)?.id ?? null)}
+        />
+      </div>
+      <button
+        disabled={!depuis || !projetId}
+        onClick={() => projetId && onEnregistrer({ projetId, depuis })}
+        className="rounded-lg bg-gray-900 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+      >
+        Enregistrer
+      </button>
+      <button onClick={() => setOuvert(false)} className="px-1 text-gray-500 hover:text-gray-700">
+        Annuler
+      </button>
+    </div>
+  );
+}
 
 const carte = "rounded-xl border border-gray-200 bg-white";
 const champ =
@@ -308,12 +412,69 @@ export default function ProjetsPage() {
                           }}
                         />
                       </div>
+                      {s.type === "woo" && (
+                        <BasculeSource
+                          source={s}
+                          projets={projets}
+                          onEnregistrer={(bascule) =>
+                            void action(() =>
+                              envoyer("/api/projets/sources", "POST", { type: "woo", id: s.id, bascule })
+                            )
+                          }
+                        />
+                      )}
                     </li>
                   );
                 })}
                 <li className="px-4 py-3 text-[11.5px] text-gray-500">
                   Les commandes creees a la main entrent dans le projet choisi par l&apos;agente, parmi les siens.
                 </li>
+              </ul>
+            </div>
+
+            <div className={carte}>
+              <div className="border-b border-gray-100 px-4 py-3">
+                <h3 className="text-h3 font-semibold text-gray-900">WhatsApp des projets</h3>
+                <p className="text-[11.5px] text-gray-500">
+                  Le bouton WhatsApp d&apos;une commande ouvre l&apos;application de son projet. Sur un telephone Android,
+                  WhatsApp et WhatsApp Business ont chacune leur numero : donnez l&apos;une a un projet, l&apos;autre au suivant.
+                </p>
+              </div>
+              <ul className="divide-y divide-gray-100">
+                {projets.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
+                      <ProjetLogo nom={p.nom} couleur={p.couleur} logo={p.logo} taille={32} />
+                      <span className="truncate text-[13px] font-semibold text-gray-900">{p.nom}</span>
+                    </div>
+                    <div className="w-full sm:w-48">
+                      <SelectDropdown
+                        variant="field"
+                        pinnedLabel={NOMS_WHATSAPP[p.whatsappApp ?? "whatsapp"]}
+                        options={Object.values(NOMS_WHATSAPP)}
+                        value={NOMS_WHATSAPP[p.whatsappApp ?? "whatsapp"]}
+                        onSelect={(v) => {
+                          const app = (Object.keys(NOMS_WHATSAPP) as WhatsappApp[]).find((k) => NOMS_WHATSAPP[k] === v);
+                          if (app && app !== (p.whatsappApp ?? "whatsapp")) void modifier(p.id, { whatsappApp: app });
+                        }}
+                      />
+                    </div>
+                    <div className="relative w-full sm:w-48">
+                      <MessageCircle className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#25D366]" />
+                      <input
+                        key={p.whatsappNumero ?? ""}
+                        defaultValue={p.whatsappNumero ?? ""}
+                        placeholder="Numero WhatsApp"
+                        inputMode="tel"
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== (p.whatsappNumero ?? "")) void modifier(p.id, { whatsappNumero: v || null });
+                        }}
+                        className={`${champ} pl-8`}
+                      />
+                    </div>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
