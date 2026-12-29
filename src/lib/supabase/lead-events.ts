@@ -52,6 +52,9 @@ function ecrire(
   return champ.format ? champ.format(valeur) : valeur;
 }
 
+/** Les statuts d'une commande confirmee. */
+const CONFIRMEE = new Set<string>(["Confirme", "EXPIDER"]);
+
 export type LeadEvent = {
   id: string;
   actorName: string;
@@ -127,11 +130,19 @@ export async function recordLeadChanges(
     // attribuer comme assignation n'en a aucun.
     if (!actor.id) return;
 
+    // Qui a confirme : la personne (ou le robot WhatsApp) qui fait passer
+    // la commande a Confirme ou EXPIDER. Passer de l'un a l'autre n'est
+    // pas une nouvelle confirmation.
+    const confirmation =
+      CONFIRMEE.has(after.status) && !CONFIRMEE.has(before.status);
+    if (confirmation) after.confirmedBy = actor.name;
+
     await supabase
       .from("leads")
       .update({
         last_modified_by: actor.name,
         last_modified_at: new Date().toISOString(),
+        ...(confirmation ? { confirmed_by: actor.name } : {}),
       })
       .eq("id", after.id);
   } catch {

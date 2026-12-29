@@ -65,6 +65,7 @@ type LeadRow = {
   woo_order_id: number | null;
   woo_store: string | null;
   project_id: string | null;
+  confirmed_by: string | null;
   last_modified_by: string | null;
   last_modified_at: string | null;
 };
@@ -115,6 +116,7 @@ function toLead(row: LeadRow, campagnes?: Map<string, string>): Lead {
     wooOrderId: row.woo_order_id ?? undefined,
     wooStore: row.woo_store ?? undefined,
     projetId: row.project_id ?? undefined,
+    confirmedBy: row.confirmed_by ?? undefined,
     lastModifiedBy: row.last_modified_by ?? undefined,
     lastModifiedAt: row.last_modified_at ?? undefined,
   };
@@ -190,7 +192,7 @@ export function toRow(lead: Partial<Lead>): Partial<LeadRow> {
 }
 
 const COLUMNS =
-  "id,reference,product_label,product_name,item_count,client,phone,source,assigned_to,amount,status,shipping,date,ville,tarif,quartier,adresse,tracking_number,tracking_error,delivery_status,delivery_status_code,payment_status,deliverer,deliverer_phone,delivery_date,parcel_type,stock_items,carrier,customer_note,followup_interest,followup_by,followup_at,followup_note,restocked_at,woo_order_id,woo_store,project_id,utm_source,utm_medium,utm_campaign,utm_content,last_modified_by,last_modified_at";
+  "id,reference,product_label,product_name,item_count,client,phone,source,assigned_to,amount,status,shipping,date,ville,tarif,quartier,adresse,tracking_number,tracking_error,delivery_status,delivery_status_code,payment_status,deliverer,deliverer_phone,delivery_date,parcel_type,stock_items,carrier,customer_note,followup_interest,followup_by,followup_at,followup_note,restocked_at,woo_order_id,woo_store,project_id,utm_source,utm_medium,utm_campaign,utm_content,confirmed_by,last_modified_by,last_modified_at";
 
 export async function listLeads(pourAgent: Portee = null): Promise<Lead[]> {
   const supabase = getSupabaseServerClient();

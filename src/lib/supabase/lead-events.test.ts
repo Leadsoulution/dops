@@ -61,6 +61,26 @@ describe("recordLeadChanges", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("retient qui a confirme la commande", async () => {
+    const apres = lead({ status: "EXPIDER" });
+    await recordLeadChanges(lead(), apres, { name: "Agent Ai", id: "r1" });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ confirmed_by: "Agent Ai" })
+    );
+    expect(apres.confirmedBy).toBe("Agent Ai");
+  });
+
+  it("passer de EXPIDER a Confirme n'est pas une nouvelle confirmation", async () => {
+    await recordLeadChanges(
+      lead({ status: "EXPIDER" }),
+      lead({ status: "Confirme" }),
+      { name: "M.Ai", id: "m1" }
+    );
+    expect(update).toHaveBeenCalledWith(
+      expect.not.objectContaining({ confirmed_by: expect.anything() })
+    );
+  });
+
   it("n'ecrit rien quand rien n'a change", async () => {
     await recordLeadChanges(lead(), lead(), { name: "Centrecall", id: "c1" });
     expect(insert).not.toHaveBeenCalled();

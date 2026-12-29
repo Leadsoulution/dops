@@ -574,7 +574,8 @@ export default function LeadsCommandesPage() {
     campagne: isAdmin
       ? [...uniqueValues((l) => l.campaignName), SANS_CAMPAGNE]
       : [],
-    agents: uniqueValues((l) => l.assignedTo?.trim() || undefined),
+    // Le nom affiche dans la colonne : qui a confirme, sinon l'assignee.
+    agents: uniqueValues((l) => l.confirmedBy?.trim() || l.assignedTo?.trim() || undefined),
     projets: uniqueValues((l) => l.projet),
     confirmation: uniqueValues((l) => l.status),
     livraison: uniqueValues((l) => l.deliveryStatus),
@@ -599,7 +600,7 @@ export default function LeadsCommandesPage() {
     (filters.campagne.length === 0 ||
       filters.campagne.includes(lead.campaignName ?? SANS_CAMPAGNE)) &&
     (filters.agents.length === 0 ||
-      filters.agents.includes(lead.assignedTo?.trim() ?? "")) &&
+      filters.agents.includes(lead.confirmedBy?.trim() || lead.assignedTo?.trim() || "")) &&
     (filters.confirmation.length === 0 ||
       filters.confirmation.includes(lead.status)) &&
     (filters.livraison.length === 0 ||
@@ -1732,20 +1733,29 @@ export default function LeadsCommandesPage() {
                       celle appliquee. Le dernier geste reste lisible en
                       survolant la case.
                     */}
+                    {/*
+                      Une fois la commande confirmee, la case montre qui
+                      l'a confirmee (ou passee en EXPIDER) : c'est ce que
+                      l'equipe veut lire. Avant, l'agente a qui elle
+                      revient.
+                    */}
                     {(() => {
-                      const assigne = lead.assignedTo?.trim();
+                      const assigne = lead.confirmedBy?.trim() || lead.assignedTo?.trim();
                       const dernier = assigneeName(lead.lastModifiedBy);
+                      const infos = [
+                        lead.confirmedBy?.trim() ? `Confirmee par ${lead.confirmedBy.trim()}` : "",
+                        lead.assignedTo?.trim() ? `Assignee a ${lead.assignedTo.trim()}` : "",
+                        dernier
+                          ? `Dernier geste : ${dernier}${
+                              lead.lastModifiedAt
+                                ? ` le ${new Date(lead.lastModifiedAt).toLocaleString("fr-FR", { timeZone: "Africa/Casablanca" })}`
+                                : ""
+                            }`
+                          : "",
+                      ].filter(Boolean);
                       return assigne ? (
                         <span
-                          title={
-                            dernier
-                              ? `Dernier geste : ${dernier}${
-                                  lead.lastModifiedAt
-                                    ? ` le ${new Date(lead.lastModifiedAt).toLocaleString("fr-FR", { timeZone: "Africa/Casablanca" })}`
-                                    : ""
-                                }`
-                              : undefined
-                          }
+                          title={infos.length ? infos.join("\n") : undefined}
                           className="flex items-center gap-1"
                         >
                           <User className="h-3 w-3 shrink-0 text-gray-400" />
@@ -1976,10 +1986,10 @@ export default function LeadsCommandesPage() {
                   <PhoneWithCopy phone={lead.phone} className="text-[12.5px]" />
                   {/* L'agente a qui la commande revient, comme en colonne
                       sur grand ecran. Rien tant qu'elle n'est a personne. */}
-                  {lead.assignedTo?.trim() && (
+                  {(lead.confirmedBy?.trim() || lead.assignedTo?.trim()) && (
                     <p className="mt-1 flex items-center gap-1 text-[12.5px] text-gray-500">
                       <User className="h-3 w-3" />
-                      {lead.assignedTo.trim()}
+                      {lead.confirmedBy?.trim() || lead.assignedTo.trim()}
                     </p>
                   )}
                 </div>

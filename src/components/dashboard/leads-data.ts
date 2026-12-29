@@ -168,6 +168,11 @@ export type Lead = {
   /** Son nom et sa couleur, pour l'etiquette ; poses a la lecture. */
   projet?: string;
   projetCouleur?: string;
+  /**
+   * Qui l'a confirmee (passage a Confirme ou EXPIDER) : un compte de
+   * l'equipe, ou le robot WhatsApp. Pose par le serveur, jamais saisi.
+   */
+  confirmedBy?: string;
   /** Auteur de la derniere modification : une personne ou un automate. */
   lastModifiedBy?: string;
   lastModifiedAt?: string;

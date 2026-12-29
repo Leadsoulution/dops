@@ -107,6 +107,7 @@ type LeadRow = {
   stock_items: string | null;
   ville: string | null;
   amount: string | null;
+  assigned_to: string | null;
   tracking_number: string | null;
   delivery_status: string | null;
   delivery_status_code: string | null;
@@ -140,12 +141,12 @@ export async function getPaymentReport(
       const requete = supabase
         .from("leads")
         .select(
-          "id,reference,client,product_name,product_label,stock_items,ville,amount,tracking_number,delivery_status,delivery_status_code,delivery_date,confirmation_paid_at,confirmation_paid_amount,confirmation_paid_by"
+          "id,reference,client,product_name,product_label,stock_items,ville,amount,assigned_to,tracking_number,delivery_status,delivery_status_code,delivery_date,confirmation_paid_at,confirmation_paid_amount,confirmation_paid_by"
         )
         .eq("delivery_status_code", DELIVERED);
       return restreindre(requete, pourAgent);
     }),
-    supabase.from("profiles").select("id,name,role"),
+    supabase.from("profiles").select("id,name,role,robot"),
     supabase
       .from("products")
       .select("name,image,forcelog_ref")
@@ -179,13 +180,17 @@ export async function getPaymentReport(
     id: string;
     name: string;
     role: string;
+    robot: boolean | null;
   }[];
   const adminIds = new Set(
     profiles.filter((p) => p.role === "Admin").map((p) => p.id)
   );
-  const agentIds = new Set(
-    profiles.filter((p) => p.role !== "Admin").map((p) => p.id)
-  );
+  // Le robot WhatsApp confirme au nom de l'agente de la commande : il
+  // n'est pas une agente qu'on paie, ni un geste a qui rendre ceux des
+  // administrateurs.
+  const agents = profiles.filter((p) => p.role !== "Admin" && !p.robot);
+  const agentIds = new Set(agents.map((p) => p.id));
+  const nomsAgents = new Set(agents.map((p) => p.name));
   const nameById = new Map(profiles.map((p) => [p.id, p.name]));
 
   const attribution = resolveAttribution(events, adminIds, agentIds);
@@ -206,13 +211,18 @@ export async function getPaymentReport(
    * sur `agent` seul. Voir qui a confirme est precisement ce qui
    * permet de ne pas payer par erreur.
    */
-  const agentByLead = new Map<string, string>();
+  const agentByLead = new Map<string, string | null>();
   const authorByLead = new Map<string, string>();
   for (const event of events) {
     if (event.field !== STATUS_FIELD) continue;
     if (!event.new_value || !CONFIRMED.has(event.new_value)) continue;
     const credited = attribution.get(event);
-    if (credited) agentByLead.set(event.lead_id, nameById.get(credited) ?? "");
+    // Une agente identifiee, ou personne : le robot WhatsApp, ou un
+    // administrateur qu'aucune agente ne relie a la commande.
+    agentByLead.set(
+      event.lead_id,
+      credited && agentIds.has(credited) ? (nameById.get(credited) ?? null) : null
+    );
     const auteur =
       (event.actor_id ? nameById.get(event.actor_id) : null) ??
       event.actor_name ??
@@ -221,6 +231,16 @@ export async function getPaymentReport(
   }
 
   const leads = leadRows;
+
+  /*
+   * L'agente payee. Celle qui a confirme ; sinon — le robot WhatsApp a
+   * confirme a sa place, ou un administrateur sans trace d'agente —
+   * celle a qui la commande est assignee : c'est son client que le
+   * robot a relance, son travail qui aboutit.
+   */
+  const agentPaye = (lead: LeadRow): string =>
+    agentByLead.get(lead.id) ??
+    (lead.assigned_to && nomsAgents.has(lead.assigned_to) ? lead.assigned_to : "");
 
   const orders: PayableOrder[] = leads
     .filter((lead) => withinPeriod(lead.delivery_date, from, to))
@@ -239,9 +259,8 @@ export async function getPaymentReport(
       deliveryDate: lead.delivery_date ?? "",
       amount: lead.amount ?? "",
       ville: lead.ville ?? undefined,
-      agent: agentByLead.get(lead.id) ?? "",
-      confirmedBy:
-        agentByLead.get(lead.id) ?? authorByLead.get(lead.id) ?? "",
+      agent: agentPaye(lead),
+      confirmedBy: agentPaye(lead) || authorByLead.get(lead.id) || "",
       paid: Boolean(lead.confirmation_paid_at),
       paidAmount:
         lead.confirmation_paid_amount === null
