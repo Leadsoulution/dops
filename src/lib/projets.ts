@@ -117,6 +117,16 @@ export function projetParDefaut(projets: Projet[]): string | undefined {
   return (projets.find((p) => p.actif) ?? projets[0])?.id;
 }
 
+/**
+ * Qui travaille avec les projets : les administrateurs, et le robot
+ * WhatsApp qui ecrit depuis le WhatsApp de chaque projet. Les agentes,
+ * elles, n'en choisissent pas et ne les voient pas : toutes leurs
+ * commandes arrivent dans un meme espace.
+ */
+export function voitLesProjets(profile: { role: string; robot?: boolean } | null | undefined): boolean {
+  return Boolean(profile && (profile.role === "Admin" || profile.robot));
+}
+
 /** Le cookie du projet choisi a l'entree, et sa valeur "tous les projets". */
 export const COOKIE_PROJET = "dops_projet";
 export const TOUS_LES_PROJETS = "tous";

@@ -294,7 +294,7 @@ export default function CallOutcomePanel({
       )}
       {reachable && projetDuLead?.whatsappNumero ? (
         <p className="mt-1.5 text-center text-[11.5px] text-gray-500">
-          Envoi depuis {NOMS_WHATSAPP[app]} de {projetDuLead.nom} :{" "}
+          Envoi depuis {NOMS_WHATSAPP[app]} :{" "}
           <span className="font-mono">{projetDuLead.whatsappNumero}</span>
         </p>
       ) : null}

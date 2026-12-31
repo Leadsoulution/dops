@@ -6,7 +6,7 @@ import { ArrowRight, Layers, Loader2, LogOut, RefreshCw } from "lucide-react";
 import ProjetLogo from "./ProjetLogo";
 import { useSignOut } from "@/components/auth/useSignOut";
 import { currentProfile } from "@/lib/session";
-import { TOUS_LES_PROJETS, type Projet } from "@/lib/projets";
+import { TOUS_LES_PROJETS, voitLesProjets, type Projet } from "@/lib/projets";
 
 /**
  * L'ecran d'entree : les projets de la personne, avec leur logo et
@@ -22,9 +22,20 @@ export default function ChoixProjet() {
   const [envoi, setEnvoi] = useState<string | null>(null);
   const [essai, setEssai] = useState(0);
 
+  /*
+   * Une agente ne choisit pas de projet : elle voit toutes ses commandes
+   * dans un meme espace. Elle traverse donc cet ecran sans s'y arreter,
+   * sauf si aucun projet ne lui est affecte — le message le lui dit.
+   */
+  const [agente, setAgente] = useState<boolean | null>(null);
+
   useEffect(() => {
     let annule = false;
-    currentProfile().then((p) => !annule && p && setNom(p.name.split(/\s+/)[0]));
+    currentProfile().then((p) => {
+      if (annule) return;
+      if (p) setNom(p.name.split(/\s+/)[0]);
+      setAgente(!voitLesProjets(p));
+    });
     fetch("/api/projets/choix")
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
@@ -37,6 +48,13 @@ export default function ChoixProjet() {
       annule = true;
     };
   }, [essai]);
+
+  const passeDirectement = agente === true && projets !== null && projets.length > 0;
+  useEffect(() => {
+    // L'entree d'une agente : tous ses projets, sans rien demander.
+    if (passeDirectement && envoi === null && !erreur) void choisir(TOUS_LES_PROJETS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passeDirectement]);
 
   async function choisir(projetId: string) {
     setEnvoi(projetId);
@@ -66,10 +84,16 @@ export default function ChoixProjet() {
       <div className="mx-auto max-w-3xl">
         <div className="text-center">
           <p className="text-[13px] font-medium text-gray-500">{nom ? `Bonjour ${nom}` : "\u00a0"}</p>
-          <h1 className="mt-1 text-[24px] font-bold text-gray-900">Choisissez un projet</h1>
-          <p className="mt-1 text-[13px] text-gray-500">
-            L&apos;application s&apos;ouvre sur ce projet. Vous pourrez en changer depuis le menu en haut a droite.
-          </p>
+          {agente === false ? (
+            <>
+              <h1 className="mt-1 text-[24px] font-bold text-gray-900">Choisissez un projet</h1>
+              <p className="mt-1 text-[13px] text-gray-500">
+                L&apos;application s&apos;ouvre sur ce projet. Vous pourrez en changer depuis le menu en haut a droite.
+              </p>
+            </>
+          ) : (
+            <h1 className="mt-1 text-[24px] font-bold text-gray-900">Ouverture de l&apos;application...</h1>
+          )}
         </div>
 
         {erreur && (
@@ -81,7 +105,7 @@ export default function ChoixProjet() {
           </div>
         )}
 
-        {!projets && !erreur && (
+        {(!projets || agente === null || passeDirectement) && !erreur && (
           <div className="mt-10 flex justify-center text-gray-400">
             <Loader2 className="h-6 w-6 animate-spin" />
           </div>
@@ -101,7 +125,7 @@ export default function ChoixProjet() {
           </div>
         )}
 
-        {projets && projets.length > 0 && (
+        {projets && projets.length > 0 && agente === false && (
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
             {projets.map((p) => (
               <button key={p.id} onClick={() => choisir(p.id)} disabled={envoi !== null} className={carte}>

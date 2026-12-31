@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 import { agents, moroccanCities, type Lead } from "./leads-data";
 import SelectDropdown from "./SelectDropdown";
-import type { Projet } from "@/lib/projets";
+import { voitLesProjets, type Projet } from "@/lib/projets";
+import { currentProfile } from "@/lib/session";
 import { stockTotal, PRIX_UNITAIRE_MANUEL } from "@/lib/stock-total";
 import { orderFields, type OrderLine } from "@/lib/order-lines";
 
@@ -139,10 +140,12 @@ export default function CreateCommandeModal({
 
   useEffect(() => {
     let cancelled = false;
-    // Le projet ouvert dans l'application est propose d'abord.
-    fetch("/api/projets/choix")
-      .then((res) => res.json())
+    // Le projet ouvert dans l'application est propose d'abord. Une
+    // agente ne choisit pas de projet : le serveur pose le sien.
+    currentProfile()
+      .then((profile) => (voitLesProjets(profile) ? fetch("/api/projets/choix").then((res) => res.json()) : null))
       .then((data) => {
+        if (!data) return;
         if (cancelled || !Array.isArray(data.projets)) return;
         const actifs = data.projets as Projet[];
         setProjets(actifs);

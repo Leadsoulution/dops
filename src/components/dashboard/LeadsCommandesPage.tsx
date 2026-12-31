@@ -76,6 +76,7 @@ import {
 } from "@/lib/morocco-day";
 import { PlatformLogo, SourceLogo, platformLabel } from "./PlatformLogo";
 import { currentProfile } from "@/lib/session";
+import { voitLesProjets } from "@/lib/projets";
 import PhoneWithCopy from "./PhoneWithCopy";
 import RowActionsMenu from "./RowActionsMenu";
 import CreateCommandeModal, { generateReference } from "./CreateCommandeModal";
@@ -313,6 +314,8 @@ export default function LeadsCommandesPage() {
   const [duplicating, setDuplicating] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Le projet d'une commande ne se montre pas aux agentes.
+  const [voitProjets, setVoitProjets] = useState(false);
   const [deleting, setDeleting] = useState(false);
   /**
    * Commandes affichees. La liste s'allonge plutot que de se paginer :
@@ -384,7 +387,10 @@ export default function LeadsCommandesPage() {
   useEffect(() => {
     let cancelled = false;
     currentProfile().then((profile) => {
-      if (!cancelled && profile) setIsAdmin(profile.role === "Admin");
+      if (!cancelled && profile) {
+        setIsAdmin(profile.role === "Admin");
+        setVoitProjets(voitLesProjets(profile));
+      }
     });
     return () => {
       cancelled = true;
@@ -1314,17 +1320,19 @@ export default function LeadsCommandesPage() {
             {nombreASuivre}
           </span>
         </button>
-        <SelectDropdown
-          key={`projets-${filtersResetKey}`}
-          variant="chip"
-          icon={FolderKanban}
-          panelTitle="Projet"
-          pinnedLabel="Projet"
-          allLabel="Tous les projets"
-          options={filterOptions.projets}
-          multi
-          onMultiChange={(v) => setFilters((f) => ({ ...f, projets: v }))}
-        />
+        {voitProjets && (
+          <SelectDropdown
+            key={`projets-${filtersResetKey}`}
+            variant="chip"
+            icon={FolderKanban}
+            panelTitle="Projet"
+            pinnedLabel="Projet"
+            allLabel="Tous les projets"
+            options={filterOptions.projets}
+            multi
+            onMultiChange={(v) => setFilters((f) => ({ ...f, projets: v }))}
+          />
+        )}
         <SelectDropdown
           key={`produits-${filtersResetKey}`}
           variant="chip"
@@ -1614,7 +1622,7 @@ export default function LeadsCommandesPage() {
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 font-mono text-gray-500">
                     <LeadDate date={lead.date} />
-                    {lead.projet && <ProjetBadge nom={lead.projet} couleur={lead.projetCouleur} />}
+                    {voitProjets && lead.projet && <ProjetBadge nom={lead.projet} couleur={lead.projetCouleur} />}
                   </td>
 
                   <td className="px-3 py-3">
@@ -1922,7 +1930,7 @@ export default function LeadsCommandesPage() {
                   <span className="font-mono text-[12.5px] font-medium text-gray-800">
                     {lead.reference}
                   </span>
-                  {lead.projet && (
+                  {voitProjets && lead.projet && (
                     <span className="-mt-1">
                       <ProjetBadge nom={lead.projet} couleur={lead.projetCouleur} />
                     </span>

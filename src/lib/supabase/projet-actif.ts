@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { getSessionProfile } from "./auth";
 import { porteeCourante, type Portee } from "./portee";
 import { listerProjetsCaches } from "./projets";
-import { COOKIE_PROJET, projetsCouverts, TOUS_LES_PROJETS } from "@/lib/projets";
+import { COOKIE_PROJET, projetsCouverts, TOUS_LES_PROJETS, voitLesProjets } from "@/lib/projets";
 
 /**
  * Le projet choisi a l'entree dans l'application.
@@ -22,6 +22,9 @@ import { COOKIE_PROJET, projetsCouverts, TOUS_LES_PROJETS } from "@/lib/projets"
 export async function projetChoisi(): Promise<string | null> {
   const valeur = (await cookies()).get(COOKIE_PROJET)?.value;
   if (!valeur || valeur === TOUS_LES_PROJETS) return null;
+  // Une agente ne choisit pas de projet : un choix reste d'une ancienne
+  // session ne doit pas lui cacher une partie de ses commandes.
+  if (!voitLesProjets(await getSessionProfile().catch(() => null))) return null;
   const projets = await listerProjetsCaches().catch(() => []);
   return projets.find((p) => p.id === valeur)?.central ? null : valeur;
 }

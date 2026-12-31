@@ -4,7 +4,7 @@ import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { dansLaPortee, porteeCourante } from "@/lib/supabase/portee";
 import { porteeActive, projetChoisi } from "@/lib/supabase/projet-actif";
 import { listerProjetsCaches } from "@/lib/supabase/projets";
-import { projetDeLaSource } from "@/lib/projets";
+import { projetDeLaSource, voitLesProjets } from "@/lib/projets";
 import { getSessionProfile } from "@/lib/supabase/auth";
 import { recordLeadChanges } from "@/lib/supabase/lead-events";
 import { horodaterSuivi } from "@/lib/suivi-livraison";
@@ -23,7 +23,20 @@ export async function GET() {
   try {
     // Chaque agente ne recoit que ses commandes ; un administrateur
     // recoit tout. Le tri se fait dans la requete, pas a l'affichage.
-    return NextResponse.json({ leads: await listLeads(await porteeActive()) });
+    const [leads, profile] = await Promise.all([
+      listLeads(await porteeActive()),
+      getSessionProfile().catch(() => null),
+    ]);
+    // Les agentes ne voient pas le projet d'une commande ; le robot
+    // WhatsApp et les administrateurs, si. L'identifiant reste : il dit
+    // depuis quel WhatsApp ecrire au client.
+    if (!voitLesProjets(profile)) {
+      for (const lead of leads) {
+        delete lead.projet;
+        delete lead.projetCouleur;
+      }
+    }
+    return NextResponse.json({ leads });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Erreur inattendue." },

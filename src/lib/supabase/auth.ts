@@ -53,6 +53,8 @@ export type SessionProfile = {
   pageAccess: string[];
   /** Les projets du compte. Un administrateur les voit tous, quoi qu'il en soit. */
   projets: string[];
+  /** Le compte du robot WhatsApp ("Agent Ai") : il travaille projet par projet. */
+  robot: boolean;
   permissions: {
     suiviLivraison: boolean;
     importsExcel: boolean;
@@ -80,7 +82,7 @@ export async function getSessionProfile(): Promise<SessionProfile | null> {
   const { data } = await admin
     .from("profiles")
     .select(
-      "id,name,email,phone,role,status,avatar_color,page_access,projets,suivi_livraison,imports_excel,creation_prospects"
+      "id,name,email,phone,role,status,avatar_color,page_access,projets,robot,suivi_livraison,imports_excel,creation_prospects"
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -97,6 +99,7 @@ export async function getSessionProfile(): Promise<SessionProfile | null> {
     avatarColor: data.avatar_color,
     pageAccess: data.page_access ?? [],
     projets: data.projets ?? [],
+    robot: data.robot === true,
     permissions: {
       suiviLivraison: data.suivi_livraison,
       importsExcel: data.imports_excel,

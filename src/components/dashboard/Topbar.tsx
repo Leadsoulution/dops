@@ -19,7 +19,7 @@ import {
   Layers,
 } from "lucide-react";
 import ProjetLogo from "./ProjetLogo";
-import { TOUS_LES_PROJETS, type Projet } from "@/lib/projets";
+import { TOUS_LES_PROJETS, voitLesProjets, type Projet } from "@/lib/projets";
 import OrderWatcher from "./OrderWatcher";
 import NotificationNudge from "./NotificationNudge";
 import {
@@ -114,6 +114,9 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   }
 
   const projetOuvert = projets.find((p) => p.id === choix) ?? null;
+  // Les agentes ne choisissent pas de projet et ne le voient pas : seuls
+  // les administrateurs (et le robot WhatsApp) ont le menu des projets.
+  const projetsVisibles = voitLesProjets(profile) ? projets : [];
 
   /**
    * Compteurs de commandes, relus toutes les trente secondes : une
@@ -353,7 +356,7 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                 <span className="block text-[13px] font-medium text-gray-700">
                   {profile?.name ?? "..."}
                 </span>
-                {projets.length > 0 && (
+                {projetsVisibles.length > 0 && (
                   <span className="block max-w-[140px] truncate text-[11px] text-gray-400">
                     {projetOuvert?.nom ?? "Tous les projets"}
                   </span>
@@ -371,13 +374,13 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                     {profile?.email ?? ""}
                   </p>
                 </div>
-                {projets.length > 0 && (
+                {projetsVisibles.length > 0 && (
                   <div className="border-b border-gray-100 py-1">
                     <p className="px-3 pb-1 pt-1 text-[10.5px] font-semibold tracking-wide text-gray-400">
                       PROJETS
                     </p>
                     <div className="max-h-64 overflow-y-auto">
-                      {projets.map((p) => (
+                      {projetsVisibles.map((p) => (
                         <button
                           key={p.id}
                           onClick={() => p.id !== choix && changerDeProjet(p.id)}
@@ -391,7 +394,7 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                           {p.id === choix && <Check className="h-3.5 w-3.5 text-gray-900" />}
                         </button>
                       ))}
-                      {projets.length > 1 && !projets.some((p) => p.central) && (
+                      {projetsVisibles.length > 1 && !projetsVisibles.some((p) => p.central) && (
                         <button
                           onClick={() => choix !== null && changerDeProjet(TOUS_LES_PROJETS)}
                           disabled={changement !== null}

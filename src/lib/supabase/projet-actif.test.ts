@@ -30,20 +30,28 @@ describe("le projet choisi a l'entree", () => {
 
   it("resserre un administrateur sur le projet choisi", async () => {
     cookie = "P1";
+    profil = { role: "Admin", projets: [] };
     expect(await porteeActive()).toEqual({ agents: null, projets: ["P1"] });
   });
 
-  it("garde le groupe d'une agente et ne retient que son projet choisi", async () => {
+  it("une agente ne choisit pas de projet : elle garde tous les siens", async () => {
     cookie = "P2";
     portee = { agents: ["Ghizlan"], projets: ["P1", "P2"] };
-    expect(await porteeActive()).toEqual({ agents: ["Ghizlan"], projets: ["P2"] });
+    profil = { role: "Agent", projets: ["P1", "P2"] };
+    expect(await projetChoisi()).toBeNull();
+    expect(await porteeActive()).toEqual({ agents: ["Ghizlan"], projets: ["P1", "P2"] });
+    expect(await projetsAffiches()).toEqual(["P1", "P2"]);
   });
 
-  it("n'ouvre rien a une agente qui choisirait un projet qui n'est pas le sien", async () => {
+  it("le robot WhatsApp, lui, peut ouvrir un projet, et seulement les siens", async () => {
+    cookie = "P2";
+    portee = { agents: ["Agent Ai"], projets: ["P1", "P2"] };
+    profil = { role: "Agent", robot: true, projets: ["P1", "P2"] };
+    expect(await porteeActive()).toEqual({ agents: ["Agent Ai"], projets: ["P2"] });
     cookie = "P9";
-    portee = { agents: ["Ghizlan"], projets: ["P1"] };
-    expect(await porteeActive()).toEqual({ agents: ["Ghizlan"], projets: [] });
-    profil = { role: "Agent", projets: ["P1"] };
+    portee = { agents: ["Agent Ai"], projets: ["P1"] };
+    profil = { role: "Agent", robot: true, projets: ["P1"] };
+    expect(await porteeActive()).toEqual({ agents: ["Agent Ai"], projets: [] });
     expect(await projetsAffiches()).toEqual([]);
   });
 
@@ -56,6 +64,7 @@ describe("le projet choisi a l'entree", () => {
 
   it("ouvrir le projet central montre tous les projets", async () => {
     projets = [{ id: "LOORA", central: true }, { id: "CAROLINA" }];
+    profil = { role: "Admin", projets: [] };
     cookie = "LOORA";
     expect(await projetChoisi()).toBeNull();
     expect(await porteeActive()).toBeNull();
