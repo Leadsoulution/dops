@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Projet } from "@/lib/projets";
 import { Bot, ExternalLink, Loader2 } from "lucide-react";
 
 /**
@@ -19,8 +20,34 @@ import { Bot, ExternalLink, Loader2 } from "lucide-react";
 
 const PANNEAU = "https://161-97-176-65.sslip.io/";
 
+/**
+ * Le panneau d'un projet : ouvert sur Carolina, il ne montre que les
+ * WhatsApp de Carolina (`?p=carolina`). "Tous les projets" : tout.
+ */
+function adresseDuPanneau(projet: Projet | null): string {
+  return projet ? `${PANNEAU}?p=${encodeURIComponent(projet.nom.trim().toLowerCase())}` : PANNEAU;
+}
+
 export default function MultiAgentsPage() {
   const [charge, setCharge] = useState(false);
+  // `undefined` : projet pas encore lu ; le cadre attend pour ne pas
+  // charger le panneau deux fois.
+  const [adresse, setAdresse] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let annule = false;
+    fetch("/api/projets/choix")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { projets?: Projet[]; choix?: string | null } | null) => {
+        if (annule) return;
+        const ouvert = data?.projets?.find((p) => p.id === data.choix) ?? null;
+        setAdresse(adresseDuPanneau(ouvert));
+      })
+      .catch(() => !annule && setAdresse(PANNEAU));
+    return () => {
+      annule = true;
+    };
+  }, []);
 
   return (
     <div className="scrollbar-hide flex-1 overflow-y-auto bg-gray-50 px-4 py-4 lg:px-6 lg:py-5">
@@ -46,7 +73,7 @@ export default function MultiAgentsPage() {
           propre onglet, ou rien ne le gene.
         */}
         <a
-          href={PANNEAU}
+          href={adresse ?? PANNEAU}
           target="_blank"
           rel="noopener noreferrer"
           className="flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50"
@@ -72,12 +99,14 @@ export default function MultiAgentsPage() {
           </div>
         )}
 
+        {adresse && (
         <iframe
-          src={PANNEAU}
+          src={adresse}
           title="Systeme multi-agents"
           onLoad={() => setCharge(true)}
           className="h-full w-full border-0"
         />
+        )}
       </div>
     </div>
   );
