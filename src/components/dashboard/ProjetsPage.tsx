@@ -39,8 +39,11 @@ type Source = {
   bascule: Bascule | null;
 };
 
-/** 2027-01-01 -> 01/01/2027 */
-const jourFr = (j: string) => j.split("-").reverse().join("/");
+/** 2027-01-01 -> 01/01/2027 ; 2026-12-31T12:00 -> 31/12/2026 a 12h00 */
+const jourFr = (j: string) => {
+  const jour = j.slice(0, 10).split("-").reverse().join("/");
+  return j.length > 10 ? `${jour} a ${j.slice(11).replace(":", "h")}` : jour;
+};
 
 /**
  * Le passage programme d'une boutique a un autre projet : ses commandes
@@ -57,6 +60,7 @@ function BasculeSource({
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [depuis, setDepuis] = useState("");
+  const [heure, setHeure] = useState("00:00");
   const [projetId, setProjetId] = useState<string | null>(null);
   const b = source.bascule;
 
@@ -100,6 +104,13 @@ function BasculeSource({
         onChange={(e) => setDepuis(e.target.value)}
         className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-[12.5px] text-gray-800 focus:border-blue-400 focus:outline-none"
       />
+      a
+      <input
+        type="time"
+        value={heure}
+        onChange={(e) => setHeure(e.target.value || "00:00")}
+        className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-[12.5px] text-gray-800 focus:border-blue-400 focus:outline-none"
+      />
       vers
       <div className="w-40">
         <SelectDropdown
@@ -112,7 +123,9 @@ function BasculeSource({
       </div>
       <button
         disabled={!depuis || !projetId}
-        onClick={() => projetId && onEnregistrer({ projetId, depuis })}
+        onClick={() =>
+          projetId && onEnregistrer({ projetId, depuis: heure && heure !== "00:00" ? `${depuis}T${heure.slice(0, 5)}` : depuis })
+        }
         className="rounded-lg bg-gray-900 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-gray-800 disabled:opacity-50"
       >
         Enregistrer

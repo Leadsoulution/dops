@@ -3,6 +3,8 @@
  * base.
  */
 
+import { moroccoDayStart } from "@/lib/morocco-day";
+
 export type Projet = {
   id: string;
   nom: string;
@@ -76,12 +78,25 @@ export function projetDeLaSource(projetId: unknown, projets: { id: string }[]): 
 
 /**
  * Un changement de projet programme pour une source : ses commandes
- * passees a partir de ce jour (AAAA-MM-JJ) entrent dans ce projet.
+ * passees a partir de ce moment entrent dans ce projet. `depuis` est
+ * un jour (AAAA-MM-JJ, a minuit) ou un jour et une heure
+ * (AAAA-MM-JJTHH:MM), a l'heure du Maroc.
  */
 export type Bascule = { projetId: string; depuis: string };
 
 export function estJour(v: unknown): v is string {
-  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+  return (
+    typeof v === "string" &&
+    /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(v) &&
+    !Number.isNaN(Date.parse(v.slice(0, 10)))
+  );
+}
+
+/** L'instant ou la bascule commence. */
+export function debutBascule(depuis: string): Date {
+  const debut = moroccoDayStart(depuis.slice(0, 10));
+  const [h, m] = depuis.length > 10 ? depuis.slice(11).split(":").map(Number) : [0, 0];
+  return new Date(debut.getTime() + (h * 60 + m) * 60_000);
 }
 
 export function lireBascule(v: unknown): Bascule | undefined {
@@ -93,17 +108,16 @@ export function lireBascule(v: unknown): Bascule | undefined {
 }
 
 /**
- * Le projet d'une commande selon le jour ou elle a ete passee : celui
- * de la bascule a partir de sa date, celui de la source avant. La date
- * est lue telle que la boutique l'ecrit, a son heure locale.
+ * Le projet d'une commande selon le moment ou elle a ete passee : celui
+ * de la bascule a partir de son debut, celui de la source avant.
  */
 export function projetALaDate(
-  date: string,
+  passeeLe: Date,
   projetSource: string | undefined,
   bascule: Bascule | undefined,
   projets: { id: string }[]
 ): string | undefined {
-  if (bascule && date.slice(0, 10) >= bascule.depuis) {
+  if (bascule && passeeLe.getTime() >= debutBascule(bascule.depuis).getTime()) {
     return projetDeLaSource(bascule.projetId, projets) ?? projetSource;
   }
   return projetSource;

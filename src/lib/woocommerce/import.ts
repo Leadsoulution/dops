@@ -222,7 +222,7 @@ async function importStore(store: WooStore): Promise<WooImportResult> {
       wooStore: store.id,
       // Une bascule programmee envoie les commandes a partir de sa
       // date dans un autre projet ; les plus anciennes restent.
-      projetId: projetALaDate(order.date_created ?? "", projetSource, store.bascule, projets),
+      projetId: projetALaDate(passeeLe(order), projetSource, store.bascule, projets),
     });
   }
 
@@ -307,6 +307,13 @@ async function importStore(store: WooStore): Promise<WooImportResult> {
     deja: orders.length - importees,
     sansProduit: [...sansProduit],
   };
+}
+
+/** L'instant de la commande : la boutique l'ecrit en temps universel, sans le dire. */
+function passeeLe(order: WooOrder): Date {
+  const brut = order.date_created_gmt || order.date_created || "";
+  const quand = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(brut) ? brut : `${brut}Z`);
+  return Number.isNaN(quand.getTime()) ? new Date() : quand;
 }
 
 function toLead(

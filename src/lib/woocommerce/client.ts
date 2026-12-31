@@ -43,6 +43,8 @@ export type WooOrder = {
   number: string;
   status: string;
   date_created: string;
+  /** La meme date en temps universel, sans fuseau ecrit. */
+  date_created_gmt?: string;
   total: string;
   billing: {
     first_name?: string;
