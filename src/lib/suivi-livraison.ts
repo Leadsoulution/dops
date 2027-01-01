@@ -175,7 +175,7 @@ export function aBesoinDeSuivi(
   lead: Pick<Lead, "deliveryStatusCode" | "followupInterest">
 ): boolean {
   const reponse = reponseSuivi(lead);
-  // Pareil pour +1 et +2 jours : le client a repondu.
-  if (reponse && reponse !== "interesse") return false;
+  // +1 et +2 jours restent dans la file : le rappel est pour bientot.
+  if (reponse === "pas_interesse" || reponse === "plus_3_jours") return false;
   return CODES_A_SUIVRE.has(lead.deliveryStatusCode ?? "");
 }

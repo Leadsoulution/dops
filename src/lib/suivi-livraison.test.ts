@@ -191,8 +191,8 @@ describe("aBesoinDeSuivi", () => {
       aBesoinDeSuivi({ deliveryStatusCode: "RETURNED", followupInterest });
     expect(avec("pas_interesse")).toBe(false);
     expect(avec("plus_3_jours")).toBe(false);
-    expect(avec("plus_1_jour")).toBe(false);
-    expect(avec("plus_2_jours")).toBe(false);
+    expect(avec("plus_1_jour")).toBe(true);
+    expect(avec("plus_2_jours")).toBe(true);
     expect(avec("interesse")).toBe(true);
     expect(avec(null)).toBe(true);
   });
