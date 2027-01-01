@@ -8,6 +8,7 @@ import {
   fondSuivi,
   horodaterSuivi,
   reponseSuivi,
+  type ReponseSuivi,
 } from "./suivi-livraison";
 
 /**
@@ -40,8 +41,21 @@ describe("couleurs du suivi", () => {
     expect(fondSuivi({ followupInterest: "plus_3_jours" })).toBe("#FFF1A8");
   });
 
-  it("n'expose que les trois reponses", () => {
-    expect(REPONSES_SUIVI).toEqual(["interesse", "pas_interesse", "plus_3_jours"]);
+  it("colore +1 et +2 jours de leur propre jaune", () => {
+    expect(fondSuivi({ followupInterest: "plus_1_jour" })).toBe("#FDF8D2");
+    expect(fondSuivi({ followupInterest: "plus_2_jours" })).toBe("#FBE6A4");
+  });
+
+  it("n'expose que les cinq reponses", () => {
+    expect(REPONSES_SUIVI).toEqual([
+      "interesse",
+      "pas_interesse",
+      "plus_1_jour",
+      "plus_2_jours",
+      "plus_3_jours",
+    ]);
+    expect(SUIVI.plus_1_jour.libelle).toBe("+1 jour");
+    expect(SUIVI.plus_2_jours.libelle).toBe("+2 jours");
     expect(SUIVI.plus_3_jours.libelle).toBe("+3 jours");
     expect(SUIVI.interesse.libelle).toBe("Interesse");
     expect(SUIVI.pas_interesse.libelle).toBe("Pas interesse");
@@ -173,10 +187,12 @@ describe("aBesoinDeSuivi", () => {
   });
 
   it("sort les commandes pas interessees ou a relivrer dans 3 jours", () => {
-    const avec = (followupInterest: "interesse" | "pas_interesse" | "plus_3_jours" | null) =>
+    const avec = (followupInterest: ReponseSuivi | null) =>
       aBesoinDeSuivi({ deliveryStatusCode: "RETURNED", followupInterest });
     expect(avec("pas_interesse")).toBe(false);
     expect(avec("plus_3_jours")).toBe(false);
+    expect(avec("plus_1_jour")).toBe(false);
+    expect(avec("plus_2_jours")).toBe(false);
     expect(avec("interesse")).toBe(true);
     expect(avec(null)).toBe(true);
   });

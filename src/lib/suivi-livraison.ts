@@ -18,7 +18,12 @@ import type { Lead } from "@/components/dashboard/leads-data";
  * sert deux fois — tableau sur ordinateur, carte sur telephone — et
  * que deux copies finiraient par diverger.
  */
-export type ReponseSuivi = "interesse" | "pas_interesse" | "plus_3_jours";
+export type ReponseSuivi =
+  | "interesse"
+  | "pas_interesse"
+  | "plus_1_jour"
+  | "plus_2_jours"
+  | "plus_3_jours";
 
 export const SUIVI: Record<
   ReponseSuivi,
@@ -37,6 +42,22 @@ export const SUIVI: Record<
     fond: "#FFCFCA",
     bouton: "bg-red-600 text-white hover:bg-red-700",
   },
+  /*
+   * +1, +2 et +3 jours : le client veut sa commande, mais plus tard.
+   * Les boutons portent les trois jaunes choisis (Topaze, Safran, Or),
+   * du plus clair au plus franc ; les lignes, une version eclaircie
+   * de chacun pour que le texte reste lisible par-dessus.
+   */
+  plus_1_jour: {
+    libelle: "+1 jour",
+    fond: "#FDF8D2",
+    bouton: "bg-[#FAEA73] text-gray-900 hover:brightness-95",
+  },
+  plus_2_jours: {
+    libelle: "+2 jours",
+    fond: "#FBE6A4",
+    bouton: "bg-[#F4C430] text-gray-900 hover:brightness-95",
+  },
   plus_3_jours: {
     // Le client veut sa commande, mais pas avant trois jours ou plus :
     // la ligne passe en jaune pour qu'on sache qu'il faudra le relivrer
@@ -44,7 +65,7 @@ export const SUIVI: Record<
     libelle: "+3 jours",
     fond: "#FFF1A8",
     // Libelle sombre : du blanc sur du jaune tombe sous 2 de contraste.
-    bouton: "bg-yellow-400 text-gray-900 hover:bg-yellow-500",
+    bouton: "bg-[#FFD700] text-gray-900 hover:brightness-95",
   },
 };
 
@@ -53,12 +74,8 @@ export const REPONSES_SUIVI = Object.keys(SUIVI) as ReponseSuivi[];
 /** La reponse posee sur cette commande, ou rien si personne n'a appele. */
 export function reponseSuivi(lead: Pick<Lead, "followupInterest">) {
   const valeur = lead.followupInterest;
-  if (
-    valeur === "interesse" ||
-    valeur === "pas_interesse" ||
-    valeur === "plus_3_jours"
-  )
-    return valeur;
+  if (valeur && (REPONSES_SUIVI as string[]).includes(valeur))
+    return valeur as ReponseSuivi;
   // Une valeur inattendue venue de la base ne colore rien plutot que
   // de faire planter la liste entiere.
   return null;
@@ -158,6 +175,7 @@ export function aBesoinDeSuivi(
   lead: Pick<Lead, "deliveryStatusCode" | "followupInterest">
 ): boolean {
   const reponse = reponseSuivi(lead);
-  if (reponse === "pas_interesse" || reponse === "plus_3_jours") return false;
+  // Pareil pour +1 et +2 jours : le client a repondu.
+  if (reponse && reponse !== "interesse") return false;
   return CODES_A_SUIVRE.has(lead.deliveryStatusCode ?? "");
 }

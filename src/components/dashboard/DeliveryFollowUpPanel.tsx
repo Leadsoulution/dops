@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import type { Lead } from "./leads-data";
 import {
-  REPONSES_SUIVI,
   SUIVI,
   basculer,
   reponseSuivi,
@@ -37,8 +36,16 @@ function quand(iso: string): string {
 const ICONES = {
   interesse: ThumbsUp,
   pas_interesse: ThumbsDown,
+  plus_1_jour: CalendarClock,
+  plus_2_jours: CalendarClock,
   plus_3_jours: CalendarClock,
 } as const;
+
+/** Deux boutons en haut (la reponse), trois en dessous (le delai). */
+const RANGEES: ReponseSuivi[][] = [
+  ["interesse", "pas_interesse"],
+  ["plus_1_jour", "plus_2_jours", "plus_3_jours"],
+];
 
 /**
  * Suivi de livraison : ce que le client repond quand on le rappelle
@@ -112,8 +119,14 @@ export default function DeliveryFollowUpPanel({
           Le client a-t-il toujours envie de sa commande ?
         </p>
 
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {REPONSES_SUIVI.map((reponse) => {
+        {RANGEES.map((rangee, i) => (
+        <div
+          key={i}
+          className={`mt-2 grid gap-2 ${
+            rangee.length === 2 ? "grid-cols-2" : "grid-cols-3"
+          }`}
+        >
+          {rangee.map((reponse) => {
             const actif = pose === reponse;
             const Icone = ICONES[reponse];
             // Le bouton deja choisi retire la reponse : c'est le meme
@@ -147,6 +160,7 @@ export default function DeliveryFollowUpPanel({
             );
           })}
         </div>
+        ))}
         {pose && onFollowUpChange && (
           <p className="mt-1.5 text-[11.5px] text-gray-400">
             Appuyez de nouveau sur le meme bouton pour retirer cette reponse.
